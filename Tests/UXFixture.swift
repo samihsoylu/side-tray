@@ -408,6 +408,31 @@ final class UXFixture:NSObject {
   let last=owner.panel.keyboardItems.last!
   try check(owner.panel.firstResponder === last)
   try check(scroll.documentVisibleRect.contains(last.frame),"Keyboard End must expose the whole last icon")
+  // Exercise actual NSButtonCell image layout, not only the requested NSImage size.
+  let sizingSample=Entry(app:NSRunningApplication.current,element:AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier),frame:nil)
+  for rowHeight:CGFloat in [22,24,33,37] {
+   owner.current=Array(repeating:sizingSample,count:7)
+   let anchor=CGRect(x:800,y:1000-rowHeight,width:28,height:rowHeight)
+   let frame=TrayGeometry.frame(anchor:anchor,screen:CGRect(x:0,y:0,width:1200,height:1000),count:7)
+   owner.renderTray(frame:frame)
+   try check(owner.panel.frame.height == rowHeight && anchor.minY-owner.panel.frame.maxY == 2,"Tray retains menu-bar row height and gap")
+   if CommandLine.arguments.contains("--sizing-snapshots"),let view=owner.panel.contentView {
+    for scale in [1,2] {
+     let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:Int(frame.width)*scale,pixelsHigh:Int(rowHeight)*scale,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+     bitmap.size=frame.size
+     view.cacheDisplay(in:view.bounds,to:bitmap)
+     let output=URL(fileURLWithPath:"build/tests/tray-\(Int(rowHeight))pt-\(scale)x.png")
+     try bitmap.representation(using:.png,properties:[:])!.write(to:output)
+    }
+   }
+   for button in owner.panel.keyboardItems {
+    let imageRect=button.cell!.imageRect(forBounds:button.bounds)
+    try check(imageRect.width >= 22 && imageRect.height >= 22,"AppKit must draw compact-screen icons at least 22pt")
+    try check(button.bounds.contains(imageRect),"Icons must fit their click targets without clipping")
+    try check(abs(imageRect.midY-button.bounds.midY) <= 1,"Icons stay vertically centered")
+   }
+  }
+  print("PASS: compact/external/notched tray image sizes, actual AppKit image rectangles, centering and clearance")
   empty()
   try check(owner.panel.keyboardItems.count == 1 && owner.panel.keyboardItems[0].title == "Manage Apps…")
   owner.panel.orderOut(nil)

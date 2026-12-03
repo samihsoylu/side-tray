@@ -10,6 +10,15 @@ struct TrayGeometry {
      let index=frames.firstIndex(where:{ screen.contains($0) }) { return index }
   return frames.startIndex
  }
+ // Read the target display each time. Accessibility can report only the
+ // glyph's bounds, and a menu bar on another display may have a different height.
+ static func rowHeight(topInset:CGFloat,safeAreaTop:CGFloat,fallback:CGFloat) -> CGFloat {
+  let standardHeight=(22...48).contains(fallback) ? fallback : 22
+  let menuHeight=(22...48).contains(topInset) ? topInset : standardHeight
+  let notchHeight=(0...48).contains(safeAreaTop) ? safeAreaTop : 0
+  return max(menuHeight,notchHeight)
+ }
+ static func iconSize(rowHeight:CGFloat) -> CGFloat { min(24,max(1,rowHeight)) }
  static func itemWidth(rowHeight:CGFloat) -> CGFloat { max(28,rowHeight) }
  static func frame(anchor: CGRect, screen: CGRect, count: Int) -> CGRect {
   let margin: CGFloat=12

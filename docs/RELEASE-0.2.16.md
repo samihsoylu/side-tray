@@ -1,0 +1,2 @@
+- Fix tiny tray icons on compact menu bars by giving app artwork the full row height, up to 24 points.
+- Size and position the tray using the display where it opens, including external screens and displays with a notch.

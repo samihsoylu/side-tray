@@ -2,6 +2,21 @@ import Foundation
 import CoreGraphics
 @main struct Tests {
  static func main() {
+  // Compact external bars must keep their own height even when the primary
+  // display has a notch. Auto-hidden bars use the system fallback.
+  assert(TrayGeometry.rowHeight(topInset:22,safeAreaTop:0,fallback:32) == 22)
+  assert(TrayGeometry.rowHeight(topInset:24,safeAreaTop:0,fallback:22) == 24)
+  assert(TrayGeometry.rowHeight(topInset:33,safeAreaTop:32,fallback:22) == 33)
+  assert(TrayGeometry.rowHeight(topInset:0,safeAreaTop:32,fallback:22) == 32)
+  assert(TrayGeometry.rowHeight(topInset:0,safeAreaTop:0,fallback:22) == 22)
+  assert(TrayGeometry.rowHeight(topInset:100,safeAreaTop:0,fallback:22) == 22)
+  assert(TrayGeometry.rowHeight(topInset:.nan,safeAreaTop:.infinity,fallback:.nan) == 22)
+  for height:CGFloat in [22,24,32,33,37] {
+   let icon=TrayGeometry.iconSize(rowHeight:height)
+   assert(icon >= 22 && icon <= height && icon <= TrayGeometry.itemWidth(rowHeight:height))
+  }
+  assert(TrayGeometry.iconSize(rowHeight:22) == 22,"Compact screens must not shrink icons to 18pt")
+  assert(TrayGeometry.iconSize(rowHeight:33) == 24,"Keep the existing notched-display icon size")
   let screen=CGRect(x:0,y:0,width:1728,height:1117)
   let anchor=CGRect(x:1600,y:1093,width:28,height:24)
   let short=TrayGeometry.frame(anchor:anchor,screen:screen,count:2)

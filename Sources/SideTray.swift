@@ -359,9 +359,13 @@ final class Controller: NSObject, NSApplicationDelegate {
   }
   let bounds=CGDisplayBounds(display)
   trayDisplay=display
+  let menuBarHeight=screen.auxiliaryTopRightArea?.height ?? (screen.frame.maxY-screen.visibleFrame.maxY)
+  let rowHeight=TrayGeometry.rowHeight(topInset:menuBarHeight,
+                                       safeAreaTop:screen.safeAreaInsets.top,
+                                       fallback:NSStatusBar.system.thickness)
   let anchor=CGRect(x:screen.frame.minX+slot.frame.minX-bounds.minX,
-                    y:screen.frame.maxY-(slot.frame.maxY-bounds.minY),
-                    width:slot.frame.width,height:slot.frame.height)
+                    y:screen.frame.maxY-rowHeight,
+                    width:slot.frame.width,height:rowHeight)
   current=availableEntries().filter { entry in entry.app.bundleIdentifier.map(hiddenBundles.contains) ?? false }
   let frame=TrayGeometry.frame(anchor:anchor,screen:screen.frame,count:current.count)
   renderTray(frame:frame)
@@ -372,8 +376,9 @@ final class Controller: NSObject, NSApplicationDelegate {
   let visual=NSVisualEffectView(frame:NSRect(x:0,y:0,width:width,height:height))
   visual.material = .popover; visual.state = .active; visual.wantsLayer=true; visual.layer?.cornerRadius=min(8,height/3)
   let itemWidth=TrayGeometry.itemWidth(rowHeight:height)
-  // App artwork includes transparent padding; use more of the compact row.
-  let iconSize=min(24,max(1,height-4))
+  // App icons already contain transparent margins. Reserve the full compact
+  // row for the image so those margins are not applied a second time.
+  let iconSize=TrayGeometry.iconSize(rowHeight:height)
   let scroll=NSScrollView(frame:visual.bounds.insetBy(dx:8,dy:0)); scroll.drawsBackground=false; scroll.hasHorizontalScroller=false; scroll.hasVerticalScroller=false
   let content=NSView(frame:NSRect(x:0,y:0,width:max(width-16,CGFloat(current.count)*itemWidth),height:height))
   panel.keyboardItems=[]; trayErrorBundle=nil

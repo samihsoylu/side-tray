@@ -1,5 +1,10 @@
 # Beta status
 
+## 0.2.16 (build 21)
+
+- Uses the target screen’s top menu area, visible-frame inset and safe area to size the tray, with a bounded status-bar fallback for auto-hidden menu bars. Recomputes on every open. Icons use a 22–24pt canvas in normal rows, allowing app artwork’s existing transparent margins to supply padding.
+- Regression checks cover compact and notched row heights, primary/external height differences, auto-hidden bars, malformed geometry, actual AppKit image rectangles, centering, click targets and the 2pt tray gap. Physical external-screen validation remains user testing. See [release notes](RELEASE-0.2.16.md).
+
 ## 0.2.15 (build 20)
 
 - Enables macOS 26 setup with a separate per-app accessibility discovery path and recovery identity. The user confirmed SideTray 0.2.15 works on macOS 26.6.2 in UTM.
