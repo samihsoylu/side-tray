@@ -1,0 +1,2 @@
+- Center the icon row beneath the three-dot menu bar button.
+- Shift the tray inward near screen edges and use the available screen width for long rows.

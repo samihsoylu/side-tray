@@ -425,12 +425,16 @@ final class UXFixture:NSObject {
      try bitmap.representation(using:.png,properties:[:])!.write(to:output)
     }
    }
+   var iconCenters=[CGFloat]()
    for button in owner.panel.keyboardItems {
     let imageRect=button.cell!.imageRect(forBounds:button.bounds)
     try check(imageRect.width >= 22 && imageRect.height >= 22,"AppKit must draw compact-screen icons at least 22pt")
     try check(button.bounds.contains(imageRect),"Icons must fit their click targets without clipping")
     try check(abs(imageRect.midY-button.bounds.midY) <= 1,"Icons stay vertically centered")
+    iconCenters.append(owner.panel.convertToScreen(button.convert(imageRect,to:nil)).midX)
    }
+   let rowCenter=(iconCenters.first!+iconCenters.last!)/2
+   try check(abs(rowCenter-anchor.midX) <= 1,"Rendered icon row centers under the menu bar button")
   }
   print("PASS: compact/external/notched tray image sizes, actual AppKit image rectangles, centering and clearance")
   empty()
