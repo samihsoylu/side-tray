@@ -5,6 +5,15 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>SideTray</title>
         <description>SideTray beta updates for macOS.</description>
         <item>
+            <title>0.2.17</title>
+            <pubDate>Thu, 03 Dec 2026 21:30:32 +0100</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>22</sparkle:version>
+            <sparkle:shortVersionString>0.2.17</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/samihsoylu/side-tray/releases/download/v0.2.17/SideTray-0.2.17.dmg" length="3032334" type="application/octet-stream" sparkle:edSignature="wYvHR5jgQ1RhMIxFrBj4KHi5O1E+Eky3D0uMepvR5jDxk9bgwawIl5c2OspvXKl+JZT80FUufIaxEpPnm1AICg=="></enclosure>
+        <sparkle:maximumSystemVersion>27.999</sparkle:maximumSystemVersion></item>
+        <item>
             <title>0.2.16</title>
             <pubDate>Thu, 03 Dec 2026 18:56:07 +0100</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -72,6 +81,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         </item>
         </channel>
 </rss><!-- sparkle-signatures:
-edSignature: YyImVsZBfwnc9oyac5FxHVE/L1RRkvvv36z/qWczbRxQT+9uhz9mE0M5Nqj3fvr2Ln6ufU56ER/ZifF4jDgJCA==
-length: 5730
+edSignature: zGENowv1+U9jta0QP46sxK0vhj68Amdf2Pry5dXsmuhxvJDh57Jmhue4605/50t40m466OLjUQjJnAhPsXtoDQ==
+length: 6469
 -->
