@@ -34,4 +34,4 @@ jobs:
         run: |
           SIDETRAY_ADHOC=1 SIDETRAY_STAGE_ONLY=1 sh scripts/build-prototype.sh
           sh scripts/check-bundle-licenses.sh build/staging/SideTray.app
-          lipo -verify_arch arm64 x86_64 build/staging/SideTray.app/Contents/MacOS/SideTray
+          lipo build/staging/SideTray.app/Contents/MacOS/SideTray -verify_arch arm64 x86_64
