@@ -28,7 +28,14 @@ jobs:
       - name: Check isolated AppKit interactions
         run: |
           sh scripts/build-ux-fixture.sh
-          build/SideTrayUXFixture.app/Contents/MacOS/SideTrayUXFixture --self-test
+          SIDETRAY_PREVIEWS=build/previews build/SideTrayUXFixture.app/Contents/MacOS/SideTrayUXFixture --self-test
+      - name: Save isolated interface previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: previews-${{ matrix.os }}
+          path: build/previews/*.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Check universal build and bundled licenses
         if: matrix.os == 'macos-26'
         run: |

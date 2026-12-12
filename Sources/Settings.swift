@@ -75,7 +75,7 @@ final class SettingsUI:NSObject {
  private let setupHelp=label("New apps are hidden by default. Check the apps you want to keep visible, then start SideTray.")
  private let empty=label("No menu bar apps found. Open one and it will appear here.")
  private let refresh=NSButton(title:"Refresh Apps",target:nil,action:nil)
- private let checkPermissions=NSButton(title:"Check Permissions",target:nil,action:nil)
+ private let checkPermissions=NSButton(title:"Retry",target:nil,action:nil)
  private let start=NSButton(title:"Start SideTray",target:nil,action:nil)
  let recorder=ShortcutRecorder()
  private let clear=NSButton(title:"Clear",target:nil,action:nil)
@@ -318,7 +318,6 @@ final class SettingsUI:NSObject {
    setupDescription.isHidden=false
    setupDescription.stringValue="Your other apps are arranged. Retry to hide the remaining icon."
   }
-  checkPermissions.title="Retry"
   checkPermissions.isHidden = needsPermission || owner.wakeRecovery.isActive || owner.setupReadiness.isActive ||
    owner.permissionRecovery.state == .resuming || (owner.accessReady && !owner.visibilityPaused && !recovering && !partial)
   checkPermissions.isEnabled = !owner.checkingPermissions && !owner.setupReadiness.isActive && owner.permissionRecovery.state != .resuming

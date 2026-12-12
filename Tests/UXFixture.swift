@@ -7,6 +7,35 @@ private func check(_ condition: @autoclosure () -> Bool, _ message: String = "Ch
  if !condition() { throw FixtureFailure(message: "line \(line): \(message)") }
 }
 
+// Only render explicitly selected fixture views. Never capture the desktop.
+private func renderPreview(_ view:NSView, name:String) throws {
+ guard let directory=ProcessInfo.processInfo.environment["SIDETRAY_PREVIEWS"] else { return }
+ let url=URL(fileURLWithPath:directory,isDirectory:true)
+ try FileManager.default.createDirectory(at:url,withIntermediateDirectories:true)
+ view.layoutSubtreeIfNeeded()
+ view.window?.displayIfNeeded()
+ guard let rep=view.bitmapImageRepForCachingDisplay(in:view.bounds) else {
+  throw FixtureFailure(message:"Could not render "+name)
+ }
+ view.cacheDisplay(in:view.bounds,to:rep)
+ guard let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:rep.pixelsWide,pixelsHigh:rep.pixelsHigh,
+  bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0),
+  let context=NSGraphicsContext(bitmapImageRep:bitmap) else { throw FixtureFailure(message:"No preview context") }
+ let bounds=NSRect(x:0,y:0,width:rep.pixelsWide,height:rep.pixelsHigh)
+ NSGraphicsContext.saveGraphicsState()
+ NSGraphicsContext.current=context
+ view.effectiveAppearance.performAsCurrentDrawingAppearance {
+  NSColor.windowBackgroundColor.setFill()
+  bounds.fill()
+  _ = rep.draw(in:bounds,from:.zero,operation:.sourceOver,fraction:1,respectFlipped:false,hints:nil)
+ }
+ NSGraphicsContext.restoreGraphicsState()
+ guard let png=bitmap.representation(using:.png,properties:[:]) else {
+  throw FixtureFailure(message:"Could not encode "+name)
+ }
+ try png.write(to:url.appendingPathComponent(name+".png"))
+}
+
 private final class PermissionDragTarget:NSView {
  let result=NSTextField(labelWithString:"Drop the app icon here")
  override init(frame:NSRect) {
@@ -70,8 +99,25 @@ final class UXFixture:NSObject {
   // Sample icons exercise layout only; do not invoke native menus or placement.
   for button in owner.panel.keyboardItems { button.target=nil; button.action=nil; button.menu=nil }
  }
+ private var clicks=0
+ @objc func recordClick() { clicks += 1 }
  @objc func quit() { NSApp.terminate(nil) }
  func selfTest() throws {
+  // Check real ordering logic against fake AX frames without posting input.
+  func slot(_ id:String,_ pid:pid_t,_ x:CGFloat) -> BarSlot {
+   BarSlot(bundle:id,pid:pid,frame:CGRect(x:x,y:0,width:28,height:24),element:AXUIElementCreateApplication(pid))
+  }
+  let separator=slot("tray",1,100)
+  func misplaced(_ apps:[BarSlot]) -> String? {
+   MenuBarOrdering.misplaced(slots:[separator]+apps,separator:separator,
+    display:CGRect(x:0,y:0,width:900,height:600),visible:["tray","pinned","shared"])?.bundle
+  }
+  try check(misplaced([]) == nil,"Never drag against our own separator")
+  try check(misplaced([slot("pinned",2,140)]) == nil,"Leave correct order intact")
+  try check(misplaced([slot("pinned",2,65)]) == "pinned","Move before the pinned icon")
+  try check(misplaced([slot("pinned",2,65),slot("shared",3,30)]) == "shared","Account for visible helpers")
+  try check(misplaced([slot("shared",3,-90)]) == nil,"Stay on the selected screen")
+  print("PASS: separator exclusion, correct order, misplaced icon and shared helper")
   let first=TrayShortcut(), second=TrayShortcut()
   defer { first.unregister(); second.unregister(); owner.settings?.orderOut(nil); owner.panel.orderOut(nil) }
   let choice=ShortcutChoice(keyCode:40,modifiers:ShortcutChoice.command|ShortcutChoice.control|ShortcutChoice.shift)
@@ -103,9 +149,12 @@ final class UXFixture:NSObject {
   owner.setupPending=false; owner.menuDataReadable=true; owner.menuDataAccess = .available; owner.startupRecoveryComplete=true
   owner.refreshSettingsUI()
   try check(!visibleButtons().contains("Check Permissions") && !visibleButtons().contains("Retry"),"Healthy grants need no repair")
+  try renderPreview(owner.settings!.contentView!,name:"permissions-ready")
   owner.unhiddenApps=["example.app"]; owner.refreshSettingsUI()
   try check(visibleButtons().contains("Retry") && visibleText().contains("One app stayed"),"Partial failure should allow retry")
-  owner.unhiddenApps=[]
+  try renderPreview(owner.settings!.contentView!,name:"partial-retry")
+  owner.recheckPermissions()
+  try check(owner.unhiddenApps.isEmpty,"Explicit Retry must recheck the isolated icon")
   var restorations=0
   owner.fixtureRestoreVisibility={ restorations += 1 }
   owner.pauseAfterVisibilityFailure()
@@ -417,6 +466,9 @@ final class UXFixture:NSObject {
   try check(abs(scroll.contentView.bounds.minX-maxX)<1,"Previous wraps to the last page")
   owner.scrollTrayBackward()
   try check(scroll.contentView.bounds.minX < maxX)
+  for (index,button) in owner.panel.keyboardItems.enumerated() {
+   button.image=NSImage(systemSymbolName:"\(index+1).circle",accessibilityDescription:nil)
+  }
   let moved=owner.panel.keyboardItems[1]
   func mouse(_ type:NSEvent.EventType, _ x:CGFloat) -> NSEvent {
    let point=moved.superview!.convert(NSPoint(x:x*moved.frame.width,y:moved.frame.midY),to:nil)
@@ -424,11 +476,21 @@ final class UXFixture:NSObject {
   }
   owner.scrollTrayForward()
   scroll.contentView.scroll(to:.zero)
+  moved.target=self; moved.action=#selector(recordClick)
+  moved.mouseDown(with:mouse(.leftMouseDown,1.5))
+  moved.mouseUp(with:mouse(.leftMouseUp,1.5))
+  try check(clicks == 1,"A normal press must activate exactly once")
+  moved.mouseDown(with:mouse(.leftMouseDown,1.5))
+  moved.mouseDragged(with:mouse(.leftMouseDragged,5))
+  moved.mouseUp(with:mouse(.leftMouseUp,-1))
+  try check(clicks == 1 && moved.tag == 1,"Drop outside cancels without activation")
   moved.mouseDown(with:mouse(.leftMouseDown,1.5))
   moved.mouseDragged(with:mouse(.leftMouseDragged,5))
   moved.mouseUp(with:mouse(.leftMouseUp,5))
+  try check(clicks == 1,"Drag must not also open the app")
   try check(owner.panel.keyboardItems[4] === moved && moved.tag == 4 && moved.frame.minX == moved.frame.width*4)
   try check(owner.panel.keyboardItems[1].tag == 1)
+  try renderPreview(owner.panel.contentView!,name:"tray-reordered")
   let end=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:owner.panel.windowNumber,context:nil,characters:"",charactersIgnoringModifiers:"",isARepeat:false,keyCode:119)!
   try check(owner.panel.handleKey(end))
   let last=owner.panel.keyboardItems.last!

@@ -4,7 +4,7 @@ import Foundation
 /// switch can govern several buttons. Never infer ownership from ID prefixes.
 struct MenuLayoutPlan {
     let changes: [String: Bool]
-    let shown: Set<String>
+    let sharedVisible: Set<String>
     private let owners: [String: String]
     private let hidden: Set<String>
 
@@ -20,7 +20,10 @@ struct MenuLayoutPlan {
         }
         self.owners = owners
         self.changes = changes
-        shown = candidates.filter { changes[owners[$0] ?? $0] ?? visible.contains($0) }
+        let shown = candidates.filter { changes[owners[$0] ?? $0] ?? visible.contains($0) }
+        // The visibility write includes SideTray and any temporary reveal.
+        // Only additional siblings belong in the permanent ordering policy.
+        sharedVisible = shown.subtracting(visible)
         hidden = candidates.subtracting(shown)
     }
 
