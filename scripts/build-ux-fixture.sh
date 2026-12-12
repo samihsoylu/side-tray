@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+target="$(uname -m)-apple-macos26.0"
 cd "$(dirname "$0")/.."
 sh scripts/fetch-sparkle.sh
 fixture_bundle=build/SideTrayUXFixture.app
@@ -24,8 +25,8 @@ fi
 mkdir -p "$fixture_bundle/Contents/MacOS" "$fixture_bundle/Contents/Resources" build/tests
 cp Assets/SideTray.icns "$fixture_bundle/Contents/Resources/SideTray.icns"
 sdk=$(xcrun --sdk macosx --show-sdk-path)
-xcrun clang -fobjc-arc -isysroot "$sdk" -target arm64-apple-macos26.0 -c Sources/NativeVisibility.m -o build/tests/ux-visibility.o
-xcrun swiftc -F build/dependencies/Sparkle-2.10.0 -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks -D SIDETRAY_UX_FIXTURE $fixture_flags -import-objc-header Sources/NativeVisibility.h -target arm64-apple-macos26.0 Sources/*.swift "$fixture_main" build/tests/ux-visibility.o -o "$fixture_bundle/Contents/MacOS/SideTrayUXFixture"
+xcrun clang -fobjc-arc -isysroot "$sdk" -target "$target" -c Sources/NativeVisibility.m -o build/tests/ux-visibility.o
+xcrun swiftc -F build/dependencies/Sparkle-2.10.0 -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks -D SIDETRAY_UX_FIXTURE $fixture_flags -import-objc-header Sources/NativeVisibility.h -target "$target" Sources/*.swift "$fixture_main" build/tests/ux-visibility.o -o "$fixture_bundle/Contents/MacOS/SideTrayUXFixture"
 cat > "$fixture_bundle/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
