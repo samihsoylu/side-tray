@@ -13,7 +13,7 @@ The staging build produces `build/staging/SideTray.app` without replacing a runn
 
 The SDK target is explicit. An implicit deployment target on a newer toolchain can produce a binary that runs directly but cannot relaunch through Launch Services on the test Mac.
 
-The app supports macOS 27 and fails closed for unsupported menu-setting formats or future major OS versions. Native preference imports have no atomic compare-and-swap here: the final comparison reduces conflicts but cannot eliminate a race with another writer. Avoid concurrent menu bar managers.
+The app supports macOS 26 and 27 and fails closed for unsupported menu-setting formats or future major OS versions. Native preference imports have no atomic compare-and-swap here: the final comparison reduces conflicts but cannot eliminate a race with another writer. Avoid concurrent menu bar managers.
 
 ## Access recovery tests
 
@@ -53,3 +53,11 @@ This test can change the actual menu bar: obtain approval for the temporary gran
 The ordinary UX fixture covers injected readiness failures, the three-attempt cap, cancelled callbacks, failed first-layout setup persistence, and Settings reopening. These simulated failure checks supplement, rather than replace, the live successful first-run journey.
 
 The UX fixture also exercises early tray clicks during startup and visibility transactions, cancellation, genuine missing-access routing, and delayed button positioning while the tray, Settings or native menus are open. The controller is real; scheduling and the native positioning operation are injected to reproduce the timing deterministically without moving the user’s menu bar.
+
+## Daily-use regression checks
+
+The pull request workflow runs the Swift and feed tests and an isolated AppKit fixture on macOS 26. The Apple Silicon job also checks a universal ad hoc staging build and both bundled licenses. No production key or permissions are required. The fixture uses disposable preferences, scripted readiness and mouse state, and synthetic displays. Check [hardware scenarios](MACOS-COMPATIBILITY.md#display-checks-before-release) separately.
+
+The app entry point and shared state live in `SideTray.swift`. The controller extensions separate tray presentation, app discovery, permission setup, visibility transactions and lifecycle notifications. `MenuLayoutPlan` maps helper IDs to native switches once for each transaction. It requires SideTray’s own button, tolerates apps that stop drawing their icons, and isolates one unexpected visible owner after the settling period. Wider mismatches keep bounded verification and recovery.
+
+Discovery uses launch and termination events, a delayed check for late icons and a 30-second fallback while idle. Only negative discovery probes are cached. Verification and activation always resolve fresh targets. The cadence tests count scheduled scans and do not measure energy use.

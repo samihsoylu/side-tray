@@ -1,5 +1,9 @@
 # Beta status
 
+## 0.2.17 (build 22)
+
+- Centers the row under the menu bar button and keeps it within the display margins. See [release notes](RELEASE-0.2.17.md).
+
 ## 0.2.16 (build 21)
 
 - Uses the target screen’s top menu area, visible-frame inset and safe area to size the tray, with a bounded status-bar fallback for auto-hidden menu bars. Recomputes on every open. Icons use a 22–24pt canvas in normal rows, allowing app artwork’s existing transparent margins to supply padding.

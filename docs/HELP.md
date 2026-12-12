@@ -1,5 +1,11 @@
 # SideTray help
 
+## Arranging apps
+
+In builds with tray ordering, drag an icon between other icons and release it inside the row. The order stays on this Mac. Use the left and right arrows to page through a long row. Right-click a tray icon to keep it in the menu bar.
+
+If one app stays visible, check its row in **Apps**. Some helpers share one macOS switch. If an app could not be hidden, use **Permissions → Retry**. Your saved choices and other apps remain available.
+
 ## macOS says “SideTray” Not Opened
 
 If macOS blocks SideTray with the warning that Apple could not verify the app:

@@ -65,3 +65,13 @@ A VM can cover permissions, storage and basic UI. Physical hardware is still nee
 - Universal staging and probe builds target 26. The production installation, grants and published feed are unchanged. Build numbers remain at the current source baseline; these are development artifacts, not a new release.
 - The read-only probe ran on this macOS 27.0.1 host using existing access: 15 roots, 355 nodes, no truncation. This confirms the collection path only, not macOS 26 compatibility. No new permissions were requested.
 - Original groundwork checkpoint (October 28): live macOS 26 work was deferred at the user's direction: finish groundwork and prepare tests for later.
+
+## Can SideTray drop Full Disk Access?
+
+Both enabled backends use Accessibility to locate and open buttons. Hiding them still requires reading, changing and restoring the protected Control Center preferences in `MenuSwitches.swift`. The [public AppKit status bar API](https://developer.apple.com/documentation/appkit/nsstatusbar) exposes creation and removal of status items. It does not expose a per-app visibility switch for another process.
+
+The experimental assessment assertion in `NativeVisibility.m` uses private framework symbols. Their presence does not establish that the assertion can selectively hide, reveal and restore each supported app on both systems. A separator that pushes icons offscreen would lose per-app placement and can strand icons behind a notch. Neither is a verified replacement. Keep the existing permission and recovery guards until a narrower backend proves the same behavior on both OS versions, including crash recovery and preserving unrelated user changes.
+
+## Display checks before release
+
+The isolated tests cover target-screen selection, stale frames after disconnect, negative display origins, compact and notched rows, the two-point gap, and cancellation on a display change. They cannot establish hardware behavior. On two displays with different scaling, open the tray on each by click and shortcut, move between full-screen Spaces, unplug the second display during reveal, then sleep and wake while docked. Check the tray stays with the intended dots, no other menu opens, and saved choices return without flashing. Repeat with a delayed status item and a helper-owned icon.
