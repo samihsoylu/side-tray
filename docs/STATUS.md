@@ -1,5 +1,9 @@
 # Beta status
 
+## 0.2.18 (build 23)
+
+- Adds drag ordering, two-way paging and update summaries. Reduces idle menu scans and isolates failures affecting a single app. See [release notes](RELEASE-0.2.18.md).
+
 ## 0.2.17 (build 22)
 
 - Centers the row under the menu bar button and keeps it within the display margins. See [release notes](RELEASE-0.2.17.md).
