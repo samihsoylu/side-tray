@@ -400,7 +400,9 @@ final class UXFixture:NSObject {
   owner.settings?.orderOut(nil)
   overflow()
   let scroll=owner.panel.contentView!.subviews.compactMap { $0 as? NSScrollView }.first!
-  let more=owner.panel.contentView!.subviews.compactMap { $0 as? NSButton }.first!
+  let arrows=owner.panel.contentView!.subviews.compactMap { $0 as? NSButton }.sorted { $0.frame.minX < $1.frame.minX }
+  try check(arrows.count == 2 && arrows[0].frame.maxX <= scroll.frame.minX)
+  let more=arrows[1]
   try check(!scroll.hasHorizontalScroller && !scroll.hasVerticalScroller)
   try check(owner.panel.keyboardItems.count == 30)
   try check(scroll.frame.maxX <= more.frame.minX,"Overflow control must not cover the final app's click target")
@@ -411,6 +413,14 @@ final class UXFixture:NSObject {
   try check(abs(scroll.contentView.bounds.minX-maxX)<1)
   owner.scrollTrayForward()
   try check(scroll.contentView.bounds.minX == 0,"Paging past the end must wrap to the first app")
+  owner.scrollTrayBackward()
+  try check(abs(scroll.contentView.bounds.minX-maxX)<1,"Previous wraps to the last page")
+  owner.scrollTrayBackward()
+  try check(scroll.contentView.bounds.minX < maxX)
+  let moved=owner.panel.keyboardItems[1]
+  owner.moveTrayItem(from:1,to:4)
+  try check(owner.panel.keyboardItems[4] === moved && moved.tag == 4 && moved.frame.minX == moved.frame.width*4)
+  try check(owner.panel.keyboardItems[1].tag == 1)
   let end=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:owner.panel.windowNumber,context:nil,characters:"",charactersIgnoringModifiers:"",isARepeat:false,keyCode:119)!
   try check(owner.panel.handleKey(end))
   let last=owner.panel.keyboardItems.last!
@@ -450,7 +460,7 @@ final class UXFixture:NSObject {
   owner.panel.orderOut(nil)
   print("PASS: permission status, working grants retained and first-run copy")
   print("PASS: actual shortcut collision and recovery, Off clears error, explicit pane routing, stable Settings hierarchy")
-  print("PASS: production empty/overflow views, no scrollbar, unobscured targets, forward paging and keyboard End")
+  print("PASS: production empty/overflow views, no scrollbar, unobscured targets, two-way paging, drag destination and keyboard End")
   print("PASS: permission failures distinct from settings errors, helper failure distinct from grants, first-run and update recovery guidance, bundled Settings icon")
   print("PASS: automatic FDA-only recovery screen, missing-grant actions, no repeated focus, single resume and saved choices")
   print("PASS: startup/recovery write gates, unsupported-OS presentation and safe quit-warning default")

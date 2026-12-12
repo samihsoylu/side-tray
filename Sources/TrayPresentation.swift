@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-final class TrayButton:NSButton {
+class TrayButton:NSButton {
  override var acceptsFirstResponder:Bool { true }
  override func becomeFirstResponder() -> Bool { needsDisplay=true; return true }
  override func resignFirstResponder() -> Bool { needsDisplay=true; return true }
@@ -58,9 +58,6 @@ extension Controller {
     // actually under the pointer, just as we do before forwarding a click.
     let owner=statusItemOwner(at:point)
     let matched=owner.flatMap { NSRunningApplication(processIdentifier:$0)?.bundleIdentifier } == bundle
-    // Bounded interaction diagnostics: no coordinates, keys or app content.
-    UserDefaults.standard.set(Date().timeIntervalSince1970,forKey:"lastMenuMouseUpTime")
-    UserDefaults.standard.set(matched,forKey:"lastSourceClickMatched")
     if matched { DispatchQueue.main.asyncAfter(deadline:.now()+0.05) {
      if self.activeMenuBundle == bundle { self.closeActiveMenu() }
     } }
@@ -73,7 +70,6 @@ extension Controller {
       barSlots(discovery:self.discovery).contains(where: { $0.pid == ProcessInfo.processInfo.processIdentifier && $0.frame.contains(point) }) { return }
    self.dismissTray()
   }
-  UserDefaults.standard.set(monitor != nil,forKey:"globalMonitorReady")
  }
  @objc func statusClicked() {
   // Native repositioning generates a mouse-up on this same button.
@@ -137,8 +133,14 @@ extension Controller {
   let anchor=CGRect(x:screen.frame.minX+slot.frame.minX-bounds.minX,
                     y:screen.frame.maxY-rowHeight,
                     width:slot.frame.width,height:rowHeight)
+  trayAnchor=anchor
   let shown=effectiveVisible.union(unhiddenApps.intersection(slots.map(\.bundle)))
   current=availableEntries(from:slots).filter { entry in entry.app.bundleIdentifier.map { !shown.contains($0) } ?? false }
+  let ordered=placement.ordered(current.compactMap { $0.app.bundleIdentifier })
+  let byBundle=Dictionary(uniqueKeysWithValues:current.compactMap { entry in
+   entry.app.bundleIdentifier.map { ($0,entry) }
+  })
+  current=ordered.compactMap { byBundle[$0] }
   let frame=TrayGeometry.frame(anchor:anchor,screen:screen.frame,count:current.count)
   renderTray(frame:frame)
  }
@@ -152,14 +154,15 @@ extension Controller {
   // row for the image so those margins are not applied a second time.
   let iconSize=TrayGeometry.iconSize(rowHeight:height)
   let scroll=NSScrollView(frame:visual.bounds.insetBy(dx:8,dy:0)); scroll.drawsBackground=false; scroll.hasHorizontalScroller=false; scroll.hasVerticalScroller=false
-  let content=NSView(frame:NSRect(x:0,y:0,width:max(width-16,CGFloat(current.count)*itemWidth),height:height))
+  let content=TrayRow(frame:NSRect(x:0,y:0,width:max(width-16,CGFloat(current.count)*itemWidth),height:height))
+  content.move={ [weak self] from,to in self?.moveTrayItem(from:from,to:to) }
   panel.keyboardItems=[]; trayErrorBundle=nil
   for (index,entry) in current.enumerated() {
-   let icon=TrayButton(frame:NSRect(x:CGFloat(index)*itemWidth,y:0,width:itemWidth,height:height))
+   let icon=ReorderableButton(frame:NSRect(x:CGFloat(index)*itemWidth,y:0,width:itemWidth,height:height))
    let image=entry.app.icon?.copy() as? NSImage
    image?.size=NSSize(width:iconSize,height:iconSize)
    icon.image=image; icon.imageScaling = .scaleProportionallyDown; icon.isBordered=false
-   icon.toolTip=entry.app.localizedName; icon.setAccessibilityLabel(entry.app.localizedName ?? "App")
+   icon.toolTip=(entry.app.localizedName ?? "App")+" — Drag to reorder"; icon.setAccessibilityLabel(entry.app.localizedName ?? "App")
    let menu=NSMenu()
    let keep=NSMenuItem(title:"Show in Menu Bar",action:#selector(removeFromTray(_:)),keyEquivalent:"")
    keep.target=self; keep.representedObject=entry.app.bundleIdentifier; menu.addItem(keep)
@@ -181,17 +184,28 @@ extension Controller {
   panel.makeFirstResponder(nil)
   if content.frame.width > scroll.contentSize.width+1 {
    // Reserve an independent click target; the cue must not cover the last icon.
-   let moreWidth:CGFloat=22
-   scroll.setFrameSize(NSSize(width:max(1,width-8-moreWidth),height:height))
-   let more=TrayButton(title:"›",target:self,action:#selector(scrollTrayForward))
-   more.frame=NSRect(x:width-moreWidth,y:0,width:moreWidth,height:height); more.isBordered=false; more.setAccessibilityLabel("More apps")
-   visual.addSubview(more)
+   let gutter:CGFloat=24
+   let viewport=max(1,floor((width-2*gutter)/itemWidth))*itemWidth
+   let inset=(width-viewport)/2
+   scroll.frame=NSRect(x:inset,y:0,width:viewport,height:height)
+   for forward in [true,false] {
+    let title=forward ? "More apps" : "Previous apps"
+    let arrow=TrayButton(image:NSImage(systemSymbolName:forward ? "chevron.right" : "chevron.left",accessibilityDescription:title)!,target:self,action:forward ? #selector(scrollTrayForward) : #selector(scrollTrayBackward))
+    arrow.frame=NSRect(x:forward ? width-inset : 0,y:0,width:inset,height:height)
+    arrow.isBordered=false; arrow.setAccessibilityLabel(title); arrow.toolTip=title
+    visual.addSubview(arrow)
+   }
   }
  }
- @objc func scrollTrayForward() {
+ @objc func scrollTrayForward() { pageTray(forward:true) }
+ @objc func scrollTrayBackward() { pageTray(forward:false) }
+ private func pageTray(forward:Bool) {
   guard let scroll=panel.contentView?.subviews.compactMap({ $0 as? NSScrollView }).first else { return }
   let maxX=max(0,(scroll.documentView?.bounds.width ?? 0)-scroll.contentSize.width)
-  let x=scroll.contentView.bounds.minX >= maxX-1 ? 0 : min(maxX,scroll.contentView.bounds.minX+scroll.contentSize.width*0.75)
+  let currentX=scroll.contentView.bounds.minX
+  let step=scroll.contentSize.width
+  let x=forward ? (currentX >= maxX-1 ? 0 : min(maxX,currentX+step))
+                : (currentX <= 1 ? maxX : max(0,currentX-step))
   scroll.contentView.scroll(to:NSPoint(x:x,y:0)); scroll.reflectScrolledClipView(scroll.contentView)
  }
  @objc func manageApps() { showSettings(destination:"apps") }
@@ -200,8 +214,10 @@ extension Controller {
   trayErrorBundle=bundle
   let name=placement.names[bundle] ?? "App"
   var frame=panel.frame
-  let width=min(380,max(1,frame.maxX-(panel.screen?.frame.minX ?? 0)-12))
-  frame.origin.x=frame.maxX-width; frame.size.width=width
+  if let anchor=trayAnchor,let screen=NSScreen.screens.first(where:{ $0.frame.contains(anchor) }) {
+   frame=TrayGeometry.frame(anchor:anchor,screen:screen.frame,desiredWidth:380)
+  }
+  let width=frame.width
   let view=NSVisualEffectView(frame:NSRect(origin:.zero,size:frame.size)); view.material = .popover; view.state = .active
   view.wantsLayer=true; view.layer?.cornerRadius=8
   let message=NSTextField(labelWithString:"\(name) didn’t open.")
@@ -264,12 +280,10 @@ extension Controller {
   openingMenu=true
   stopMenuWatch()
   dismissTray()
-  let start=Date()
   applyVisibility(reveal:bundle) { ok in
    guard ok else { self.openingMenu=false; self.showSettings(); return }
    self.activation.open(bundle:bundle,display:self.trayDisplay) { observed in
     guard !self.suspended else { self.openingMenu=false; return }
-    UserDefaults.standard.set(Date().timeIntervalSince(start),forKey:"lastOpenDuration")
     if observed {
      self.openingMenu=false
      // Keep the actual source icon reachable for a second click while the

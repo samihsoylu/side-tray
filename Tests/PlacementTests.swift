@@ -27,6 +27,18 @@ import Foundation
   afterForget.remember("Removed app",for:"example.removed")
   assert(!afterForget.visible.contains("example.removed"))
   assert(afterForget.names["app.tuple.app"] == nil)
+  defaults.set([12,34],forKey:"lastForwardPoint")
+  defaults.set("example",forKey:"lastForwardBundle")
+  afterForget.saveOrder(["b","a","c"])
+  let sorted=PlacementStore(defaults:defaults)
+  assert(defaults.object(forKey:"lastForwardPoint") == nil && defaults.object(forKey:"lastForwardBundle") == nil)
+  assert(sorted.visible == ["example.stopped"])
+  assert(sorted.ordered(["a","b","c","d"]) == ["b","a","c","d"])
+  sorted.saveOrder(["c","b","d"])
+  assert(sorted.ordered(["a","b","c","d"]) == ["c","a","b","d"])
+  sorted.forget("a")
+  assert(PlacementStore(defaults:defaults).trayOrder == ["c","b","d"])
+  print("PASS: persisted order preserves stopped apps and removes legacy interaction metadata")
   print("PASS: default hidden, saved show choices, relaunch, stopped choice, removal, empty state and policy migration")
  }
 }

@@ -21,12 +21,19 @@ struct TrayGeometry {
  static func iconSize(rowHeight:CGFloat) -> CGFloat { min(24,max(1,rowHeight)) }
  static func itemWidth(rowHeight:CGFloat) -> CGFloat { max(28,rowHeight) }
  static func frame(anchor: CGRect, screen: CGRect, count: Int) -> CGRect {
+  let height=boundedHeight(anchor:anchor,screen:screen)
+  let desired: CGFloat=count == 0 ? 330 : CGFloat(count)*itemWidth(rowHeight:height)+16
+  return frame(anchor:anchor,screen:screen,desiredWidth:desired)
+ }
+ private static func boundedHeight(anchor:CGRect,screen:CGRect) -> CGFloat {
+  min(max(1,anchor.height),max(1,screen.height-24))
+ }
+ static func frame(anchor:CGRect,screen:CGRect,desiredWidth:CGFloat) -> CGRect {
   let margin: CGFloat=12
   let leftEdge=screen.minX+margin
   let available=max(1,screen.width-2*margin)
-  let height=min(max(1,anchor.height),max(1,screen.height-2*margin))
-  let desired: CGFloat=count == 0 ? 330 : CGFloat(count)*itemWidth(rowHeight:height)+16
-  let width=min(available,desired)
+  let height=boundedHeight(anchor:anchor,screen:screen)
+  let width=min(available,desiredWidth)
   let left=min(max(anchor.midX-width/2,leftEdge),leftEdge+available-width)
   let bottom=max(screen.minY+margin,min(anchor.minY-height-2,screen.maxY-margin-height))
   return CGRect(x:left,y:bottom,width:width,height:height)

@@ -6,6 +6,7 @@ import Darwin
 final class Controller: NSObject, NSApplicationDelegate {
  var status: NSStatusItem!
  var panel: TrayPanel!
+ var trayAnchor:CGRect?
  var trayDisplay:CGDirectDisplayID?
  var current=[Entry]()
  var monitor: Any?
@@ -32,7 +33,6 @@ final class Controller: NSObject, NSApplicationDelegate {
  var placementBusy=false
  var discoveringApps=false
  let shortcut=TrayShortcut()
- var shortcutRegistered=false
  let activation=MenuActivation()
  let ordering=MenuBarOrdering()
  let menuSwitches=MenuSwitches()
@@ -180,7 +180,6 @@ final class Controller: NSObject, NSApplicationDelegate {
   installGlobalMonitor()
   installAppMenu()
   shortcut.action={ [weak self] in
-   UserDefaults.standard.set(Date().timeIntervalSince1970,forKey:"lastShortcutActivation")
    self?.toggle()
   }
   registerShortcut()
@@ -221,8 +220,7 @@ final class Controller: NSObject, NSApplicationDelegate {
  }
  @objc func openSettingsAction() { showSettings() }
  func registerShortcut() {
-  shortcutRegistered=shortcut.register(ShortcutChoice.load())
-  UserDefaults.standard.set(shortcutRegistered,forKey:"shortcutRegistered")
+  _ = shortcut.register(ShortcutChoice.load())
   settingsUI?.updateShortcut()
  }
  @objc func checkUpdates() { showSettings(destination:"general"); updates.check() }

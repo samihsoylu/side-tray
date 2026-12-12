@@ -42,8 +42,7 @@ final class MenuActivation {
    }
    if let menu {
     AXUIElementSetMessagingTimeout(menu,0.2)
-    let result=AXUIElementPerformAction(menu,kAXCancelAction as CFString)
-    UserDefaults.standard.set(result.rawValue,forKey:"lastCancelResult")
+    _ = AXUIElementPerformAction(menu,kAXCancelAction as CFString)
    } else {
     let source=CGEventSource(stateID:.hidSystemState)
     let down=CGEvent(keyboardEventSource:source,virtualKey:53,keyDown:true)
@@ -90,7 +89,6 @@ final class MenuActivation {
   func finish(_ observed:Bool) {
    guard request == self.generation else { return }
    self.release=nil; self.pending=nil
-   UserDefaults.standard.set(observed,forKey:"lastMenuObserved")
    self.restorePointer()
    completion(observed)
   }
@@ -112,22 +110,19 @@ final class MenuActivation {
    var copiedActions:CFArray?
    AXUIElementCopyActionNames(entry.element,&copiedActions)
    if (copiedActions as? [String] ?? []).contains(kAXPressAction) {
-    UserDefaults.standard.set("MenuBarAgent button",forKey:"lastActivationRoute")
     // This is the live button exposed by MenuBarAgent, rather than the app's
     // AXExtrasMenuBar stand-in, which failed earlier tests. Observe even when
     // a modal native menu prevents AX from returning a success response.
     self.actionQueue.async {
      AXUIElementSetMessagingTimeout(entry.element,0.25)
-     let result=AXUIElementPerformAction(entry.element,kAXPressAction as CFString)
+     _ = AXUIElementPerformAction(entry.element,kAXPressAction as CFString)
      DispatchQueue.main.async {
       guard request == self.generation else { return }
-      UserDefaults.standard.set(result.rawValue,forKey:"lastNativeActionResult")
       observe()
      }
     }
     return
    }
-   UserDefaults.standard.set("Forwarded click",forKey:"lastActivationRoute")
    let source=CGEventSource(stateID:.hidSystemState)
    guard let down=CGEvent(mouseEventSource:source,mouseType:.leftMouseDown,mouseCursorPosition:point,mouseButton:.left),
          let up=CGEvent(mouseEventSource:source,mouseType:.leftMouseUp,mouseCursorPosition:point,mouseButton:.left) else { finish(false); return }
@@ -136,8 +131,6 @@ final class MenuActivation {
    down.setIntegerValueField(.mouseEventClickState,value:1)
    up.setIntegerValueField(.mouseEventClickState,value:1)
    self.original=CGEvent(source:nil)?.location; self.clickPoint=point
-   UserDefaults.standard.set([point.x,point.y],forKey:"lastForwardPoint")
-   UserDefaults.standard.set(bundle,forKey:"lastForwardBundle")
    // Give MenuBarAgent a move at the resolved slot before the press so hover
    // routing follows the new layout after a hidden item has been revealed.
    let move=CGEvent(mouseEventSource:source,mouseType:.mouseMoved,mouseCursorPosition:point,mouseButton:.left)

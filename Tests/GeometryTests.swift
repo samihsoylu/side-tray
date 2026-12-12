@@ -33,6 +33,8 @@ import CoreGraphics
   assert(anchor.minY-short.maxY == 2)
 
   let middle=CGRect(x:900,y:screen.maxY-24,width:28,height:24)
+  let retry=TrayGeometry.frame(anchor:middle,screen:screen,desiredWidth:380)
+  assert(retry.midX == middle.midX && retry.maxY == middle.minY-2)
   let empty=TrayGeometry.frame(anchor:middle,screen:screen,count:0)
   assert(empty.midX == middle.midX && empty.width == 330)
   let nearRight=CGRect(x:screen.maxX-32,y:anchor.minY,width:28,height:24)
