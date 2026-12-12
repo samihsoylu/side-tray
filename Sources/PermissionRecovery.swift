@@ -21,5 +21,10 @@ struct PermissionRecovery {
   return .none
  }
  mutating func finished(success:Bool) { state = success ? .complete : .needsAttention }
+ // A new helper can watch future writes, but it cannot prove that the
+ // previous helper's restored layout has been applied again.
+ mutating func requireLayoutRetry() {
+  if !isActive { state = .needsAttention }
+ }
  mutating func retry() { if state == .needsAttention { state = .waiting } }
 }

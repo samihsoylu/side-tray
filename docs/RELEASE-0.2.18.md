@@ -2,6 +2,6 @@
 - Keep the rest of the tray working when one app stays visible in the menu bar.
 - Reduce background checks and catch icons that appear late after an app launches.
 - Keep keyboard navigation and activation on the visible page.
-- Show Retry in Permissions only when there’s something to fix.
+- Keep Retry available after a recovery interruption until your layout is restored.
 - Show a short summary of future updates before you install them.
 - Remove old interaction diagnostics from SideTray’s saved settings.
