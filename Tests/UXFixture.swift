@@ -418,7 +418,15 @@ final class UXFixture:NSObject {
   owner.scrollTrayBackward()
   try check(scroll.contentView.bounds.minX < maxX)
   let moved=owner.panel.keyboardItems[1]
-  owner.moveTrayItem(from:1,to:4)
+  func mouse(_ type:NSEvent.EventType, _ x:CGFloat) -> NSEvent {
+   let point=moved.superview!.convert(NSPoint(x:x*moved.frame.width,y:moved.frame.midY),to:nil)
+   return NSEvent.mouseEvent(with:type,location:point,modifierFlags:[],timestamp:0,windowNumber:owner.panel.windowNumber,context:nil,eventNumber:1,clickCount:1,pressure:1)!
+  }
+  owner.scrollTrayForward()
+  scroll.contentView.scroll(to:.zero)
+  moved.mouseDown(with:mouse(.leftMouseDown,1.5))
+  moved.mouseDragged(with:mouse(.leftMouseDragged,5))
+  moved.mouseUp(with:mouse(.leftMouseUp,5))
   try check(owner.panel.keyboardItems[4] === moved && moved.tag == 4 && moved.frame.minX == moved.frame.width*4)
   try check(owner.panel.keyboardItems[1].tag == 1)
   let end=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:owner.panel.windowNumber,context:nil,characters:"",charactersIgnoringModifiers:"",isARepeat:false,keyCode:119)!
