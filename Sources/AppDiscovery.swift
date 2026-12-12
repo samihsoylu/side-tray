@@ -31,9 +31,9 @@ func verifiedStatusPoint(frame:CGRect,pid:pid_t) -> CGPoint? {
  return nil
 }
 struct Entry { let app: NSRunningApplication; let element: AXUIElement; let frame:CGRect? }
-func entries() -> [Entry] {
+func entries(from slots:[BarSlot] = barSlots()) -> [Entry] {
  var seen=Set<pid_t>()
- return barSlots().compactMap { slot in
+ return slots.compactMap { slot in
   guard slot.pid != ProcessInfo.processInfo.processIdentifier,seen.insert(slot.pid).inserted,
         let app=NSRunningApplication(processIdentifier:slot.pid) else { return nil }
   return Entry(app:app,element:slot.element,frame:slot.frame)
@@ -41,15 +41,16 @@ func entries() -> [Entry] {
 }
 
 extension Controller {
- func availableEntries() -> [Entry] {
+ func availableEntries(from slots:[BarSlot]?=nil) -> [Entry] {
   #if SIDETRAY_UX_FIXTURE
   return [] // Presentation tests must never query other apps through Accessibility.
   #else
   guard menuManagementSupported,controlAccessGranted else { return [] }
-  var found=entries()
-  for bundle in hiddenBundles {
-   guard let app=NSRunningApplication.runningApplications(withBundleIdentifier:bundle).first,
-         !found.contains(where: { $0.app.processIdentifier == app.processIdentifier }) else { continue }
+  var found=entries(from:slots ?? barSlots(discovery:discovery))
+  let observed=Set(found.map { $0.app.processIdentifier })
+  for app in NSWorkspace.shared.runningApplications {
+   guard let bundle=app.bundleIdentifier,!bundle.hasPrefix("com.apple."),bundle != Bundle.main.bundleIdentifier,
+         !placement.visible.contains(bundle),!observed.contains(app.processIdentifier) else { continue }
    let root=AXUIElementCreateApplication(app.processIdentifier)
    if placement.names[bundle] != nil {
     // A known menu app stays reachable even if hiding removes AXExtrasMenuBar.
@@ -57,10 +58,11 @@ extension Controller {
     found.append(Entry(app:app,element:root,frame:nil))
    } else {
     // Ordinary running apps and helpers are not automatically menu bar apps.
+    guard discovery.shouldProbe(app.processIdentifier,bundle:bundle) else { continue }
     AXUIElementSetMessagingTimeout(root,0.15)
     if let value=attribute(root,kAXExtrasMenuBarAttribute),CFGetTypeID(value) == AXUIElementGetTypeID(),let item=children(value as! AXUIElement).first {
      found.append(Entry(app:app,element:item,frame:nil))
-    }
+    } else { discovery.recordMiss(app.processIdentifier,bundle:bundle) }
    }
   }
   var seen=Set<String>()

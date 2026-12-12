@@ -324,6 +324,7 @@ final class SettingsUI:NSObject {
    accessHelp.isHidden=true; details.isHidden=true; permissionDetail.isHidden=true
    next.isHidden=true; start.isHidden=true; setupHelp.isHidden=true; refresh.isHidden=true; checkPermissions.isHidden=true
   } else { controlState.isHidden=false; controlHelp.isHidden=false; details.isHidden=false }
+  guard selected == "apps" else { return }
   let entries=owner.availableEntries()
   for e in entries { if let bundle=e.app.bundleIdentifier { owner.placement.remember(e.app.localizedName ?? bundle,for:bundle) } }
   let bundles=Set(entries.compactMap { $0.app.bundleIdentifier }).union(owner.placement.names.keys).union(owner.placement.visible).filter { !$0.hasPrefix("com.apple.") && $0 != Bundle.main.bundleIdentifier }.sorted { (owner.placement.names[$0] ?? $0).localizedStandardCompare(owner.placement.names[$1] ?? $1) == .orderedAscending }
@@ -387,7 +388,7 @@ extension Controller {
   #endif
  }
  func refreshSettingsUI() {
-  settingsUI?.update()
+  if settings?.isVisible == true { settingsUI?.update() }
   DispatchQueue.main.async { [weak self] in self?.flushPendingTrayOpen(); self?.scheduleControlArrangement() }
  }
  @objc func forgetApp(_ sender:NSButton) {

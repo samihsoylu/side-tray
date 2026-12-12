@@ -38,3 +38,6 @@ python3 scripts/test-compatibility.py
 
 xcrun swiftc -target arm64-apple-macos26.0 Sources/RecoveryDiagnostics.swift Tests/RecoveryDiagnosticsTests.swift -o build/tests/recovery-diagnostics
 build/tests/recovery-diagnostics
+
+xcrun swiftc -target arm64-apple-macos26.0 Sources/DiscoveryPolicy.swift Tests/DiscoveryTests.swift -o build/tests/discovery
+build/tests/discovery

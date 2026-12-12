@@ -8,9 +8,9 @@ struct BarSlot {
  let element:AXUIElement
 }
 
-func barSlots() -> [BarSlot] {
+func barSlots(discovery:DiscoveryPolicy?=nil) -> [BarSlot] {
  guard AXIsProcessTrusted() else { return [] }
- if PlatformCompatibility.currentBackend == .controlCenter26 { return legacyBarSlots() }
+ if PlatformCompatibility.currentBackend == .controlCenter26 { return legacyBarSlots(discovery:discovery) }
  guard PlatformCompatibility.currentBackend == .controlCenter27,let agent=NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.MenuBarAgent").first else { return [] }
  let root=AXUIElementCreateApplication(agent.processIdentifier)
  AXUIElementSetMessagingTimeout(root,0.1)
@@ -34,13 +34,18 @@ func barSlots() -> [BarSlot] {
 
 /// Tahoe exposes status items through each app's extras menu bar rather
 /// than the consolidated MenuBarAgent hierarchy. Keep these paths separate.
-private func legacyBarSlots() -> [BarSlot] {
+private func legacyBarSlots(discovery:DiscoveryPolicy?) -> [BarSlot] {
  var result=[BarSlot]()
  for app in NSWorkspace.shared.runningApplications {
-  guard let bundle=app.bundleIdentifier else { continue }
+  guard let bundle=app.bundleIdentifier, discovery?.shouldProbe(app.processIdentifier,bundle:bundle) != false else { continue }
   let root=AXUIElementCreateApplication(app.processIdentifier)
   AXUIElementSetMessagingTimeout(root,0.1)
-  guard let extras=attribute(root,kAXExtrasMenuBarAttribute),CFGetTypeID(extras) == AXUIElementGetTypeID() else { continue }
+  guard let extras=attribute(root,kAXExtrasMenuBarAttribute),CFGetTypeID(extras) == AXUIElementGetTypeID() else {
+   if app.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+    discovery?.recordMiss(app.processIdentifier,bundle:bundle)
+   }
+   continue
+  }
   for child in children(extras as! AXUIElement) {
    let role=attribute(child,kAXRoleAttribute) as? String
    guard role == kAXMenuBarItemRole || role == kAXButtonRole,
