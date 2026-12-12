@@ -277,6 +277,24 @@ final class UXFixture:NSObject {
   owner.fixtureArrangeControl={ done in arrangements += 1; done(false) }
   owner.arrangeControl(); arrangeTasks.removeFirst()(); owner.scheduleControlArrangement()
   try check(arrangements == 3 && arrangeTasks.isEmpty && !owner.controlArrangementPending,"Failed positioning must not repeat automatically")
+  var reconciliations=0
+  owner.fixtureReconcileLayout={ reconciliations += 1 }
+  owner.toggle()
+  owner.workspaceLayoutPending=true
+  owner.discoverLateApps()
+  try check(owner.workspaceLayoutPending && reconciliations == 0,"Keep a launch pending while the tray is open")
+  owner.dismissTray()
+  owner.discoverLateApps()
+  try check(!owner.workspaceLayoutPending && reconciliations == 1,"Apply the deferred preferences even when no icon is visible")
+  owner.sharedVisible=["pinned"]
+  owner.reconcileSlots([])
+  owner.reconcileSlots([slot("pinned",2,65)])
+  try check(arrangeTasks.count == 1 && reconciliations == 1,"Late pinned buttons need ordering without rewriting preferences")
+  arrangeTasks.removeFirst()()
+  owner.reconcileSlots([slot("pinned",2,65)])
+  try check(arrangeTasks.isEmpty,"No drag loop after a failed late placement")
+  owner.sharedVisible=[]; owner.fixtureReconcileLayout=nil
+  print("PASS: pending workspace refresh and one positioning attempt per late pinned icon")
   owner.visibilityMessage=""; owner.fixtureShowTray=nil; owner.fixtureArrangeControl=nil
   owner.fixtureScheduleArrangement=nil; owner.fixtureExternalMenuOpen=nil
   owner.showSettings(destination:"permissions")

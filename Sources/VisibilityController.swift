@@ -50,6 +50,7 @@ extension Controller {
    }
    var visible=placement.visible; visible.insert(Bundle.main.bundleIdentifier ?? "io.sidetray.prototype")
    if let reveal { visible.insert(reveal) }
+   if reveal == nil { workspaceLayoutPending=false } // This snapshot includes prior workspace events.
    let slots=barSlots()
    // Remember an app before hiding its only discoverable native button.
    rememberMenuApps(slots)
@@ -105,6 +106,7 @@ extension Controller {
    let isolated=result.isLocal && result.unhidden.isSubset(of:self.unhiddenApps)
    if result == .ready || isolated || (settled && result.isLocal) {
     self.sharedVisible=plan.sharedVisible
+    self.discovery.observePinned(present.intersection(self.effectiveVisible))
     self.unhiddenApps=result.unhidden
     self.logRecovery(result.isLocal ? .partialLayout : .visibilityVerified,token:wakeToken ?? 0,
                      metrics:[.slots:slots.count,.unexpectedVisible:result.unhidden.count])

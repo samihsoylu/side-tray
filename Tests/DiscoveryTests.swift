@@ -3,6 +3,13 @@ import Foundation
 @main struct DiscoveryTests {
     static func main() {
         let policy = DiscoveryPolicy()
+        precondition(!policy.observePinned([]))
+        precondition(policy.observePinned(["one"]))
+        policy.invalidate()
+        precondition(!policy.observePinned(["one"]))
+        precondition(policy.observePinned(["two","one"]))
+        precondition(!policy.observePinned(["two"]))
+        precondition(policy.observePinned(["one","two"]))
         var probes = 0
         func inside() -> Bool { probes += 1; return false }
         for _ in 0..<1000 {
