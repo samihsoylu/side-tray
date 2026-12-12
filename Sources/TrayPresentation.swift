@@ -68,9 +68,9 @@ extension Controller {
    // Dismiss on an outside press, not the release that just opened the tray.
    // MenuBarAgent owns the status item, so its mouse-up is a global event here.
    guard event.type == .leftMouseDown || event.type == .rightMouseDown else { return }
-   guard !self.panel.isVisible || !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
+   guard DiscoveryPolicy.shouldInspectPress(visible:self.panel.isVisible,pending:self.pendingTrayOpen,inside:self.panel.frame.contains(NSEvent.mouseLocation)) else { return }
    if let point=event.cgEvent?.location,
-      barSlots().contains(where: { $0.pid == ProcessInfo.processInfo.processIdentifier && $0.frame.contains(point) }) { return }
+      barSlots(discovery:self.discovery).contains(where: { $0.pid == ProcessInfo.processInfo.processIdentifier && $0.frame.contains(point) }) { return }
    self.dismissTray()
   }
   UserDefaults.standard.set(monitor != nil,forKey:"globalMonitorReady")
@@ -113,7 +113,8 @@ extension Controller {
   #if SIDETRAY_UX_FIXTURE
   if let show=fixtureShowTray { show(); return }
   #endif
-  let anchors=barSlots().filter { $0.pid == ProcessInfo.processInfo.processIdentifier }
+  let slots=barSlots(discovery:discovery)
+  let anchors=slots.filter { $0.pid == ProcessInfo.processInfo.processIdentifier }
   let displays=NSScreen.screens.compactMap { $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
   let point=NSApp.currentEvent?.cgEvent?.location ?? CGEvent(source:nil)?.location
   guard let index=TrayGeometry.anchorIndex(frames:anchors.map(\.frame),screens:displays.map(CGDisplayBounds),point:point) else {
@@ -136,7 +137,7 @@ extension Controller {
   let anchor=CGRect(x:screen.frame.minX+slot.frame.minX-bounds.minX,
                     y:screen.frame.maxY-rowHeight,
                     width:slot.frame.width,height:rowHeight)
-  current=availableEntries().filter { entry in entry.app.bundleIdentifier.map(hiddenBundles.contains) ?? false }
+  current=availableEntries(from:slots).filter { entry in entry.app.bundleIdentifier.map { !placement.visible.contains($0) } ?? false }
   let frame=TrayGeometry.frame(anchor:anchor,screen:screen.frame,count:current.count)
   renderTray(frame:frame)
  }

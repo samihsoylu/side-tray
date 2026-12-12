@@ -10,6 +10,7 @@ extension Controller {
  func handleSleep() {
   logRecovery(.sleep)
   setupReadiness.cancel()
+  workspaceRefresh?.cancel(); lateDiscovery?.cancel(); discovery.invalidate()
   suspended=true; wakeRecovery.cancel(); pendingTrayOpen=false; controlArrangementPending=false
   stopMenuWatch(); dismissTray(); activation.cancel(); ordering.cancel(); restoreVisibility()
  }
@@ -99,10 +100,22 @@ extension Controller {
   let workspace=NSWorkspace.shared.notificationCenter
   for name in [NSWorkspace.didLaunchApplicationNotification,NSWorkspace.didTerminateApplicationNotification] {
    observe(workspace,name) { [weak self] in
-    DispatchQueue.main.asyncAfter(deadline:.now()+0.3) {
-     guard let self else { return }
+    guard let self else { return }
+    self.discovery.invalidate()
+    self.workspaceRefresh?.cancel()
+    let refresh=DispatchWorkItem { [weak self] in
+     guard let self,!self.suspended,!self.terminating else { return }
      self.refreshSettingsUI()
-     guard !self.openingMenu,!self.placementBusy,self.activeMenuBundle == nil else { return }; self.applyVisibility()
+     guard self.canReconcileApps else { return }
+     self.applyVisibility { ok in if ok { self.arrangeControl() } }
+    }
+    self.workspaceRefresh=refresh
+    DispatchQueue.main.asyncAfter(deadline:.now()+0.35,execute:refresh)
+    if name == NSWorkspace.didLaunchApplicationNotification {
+     self.lateDiscovery?.cancel()
+     let late=DispatchWorkItem { [weak self] in self?.discovery.invalidate(); self?.discoverLateApps() }
+     self.lateDiscovery=late
+     DispatchQueue.main.asyncAfter(deadline:.now()+7,execute:late)
     }
    }
   }
@@ -126,6 +139,7 @@ extension Controller {
    if !self.menuDataReadable && !self.recoveryBlocked && (self.setupPending || self.permissionRecovery.isActive || self.settings?.isVisible == true) { self.checkMenuDataAccess() }
    let next=self.controlAccessGranted
    if next != self.trusted {
+    self.discovery.invalidate()
     self.trusted=next
     self.installGlobalMonitor()
     if !next {
@@ -142,10 +156,17 @@ extension Controller {
    }
    self.updatePermissionRecovery()
    self.advancePermissionSetup()
-   // Applications can create their status item long after their launch event.
-   // Reconcile actual menu items, not all running apps or helper processes.
-   if self.canManageVisibility,!self.suspended,!self.openingMenu,!self.placementBusy,
-      !self.discoveringApps,!self.ordering.isMoving,self.activeMenuBundle == nil {
+   self.discoverLateApps()
+  }
+  permissionTimer?.tolerance=0.4
+ }
+ var canReconcileApps:Bool {
+  canManageVisibility && !suspended && !terminating && !openingMenu && !placementBusy &&
+  !discoveringApps && !ordering.isMoving && activeMenuBundle == nil &&
+  !visibilityPipeline.isBusy && !statusMenuOpen && !panel.isVisible
+ }
+ func discoverLateApps() {
+  guard canReconcileApps,discovery.fallbackDue() else { return }
     let slots=barSlots()
     let unexpected=slots.contains { !$0.bundle.hasPrefix("com.apple.") && $0.bundle != Bundle.main.bundleIdentifier && !self.placement.visible.contains($0.bundle) }
     if unexpected {
@@ -157,8 +178,6 @@ extension Controller {
       if self.settings?.isVisible == true { self.refreshSettingsUI() }
      }
     }
-   }
-  }
  }
  func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
   // No backend has run on this OS. Preserve any older journal for a compatible update.

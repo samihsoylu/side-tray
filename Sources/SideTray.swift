@@ -13,6 +13,9 @@ final class Controller: NSObject, NSApplicationDelegate {
  var settings: NSWindow?
  let updates=Updates()
  let placement=PlacementStore()
+ let discovery=DiscoveryPolicy()
+ var workspaceRefresh:DispatchWorkItem?
+ var lateDiscovery:DispatchWorkItem?
  var setupPending=SetupProgress.needsSetup()
  var permissionRecovery=PermissionRecovery()
  var settingsUI:SettingsUI?
@@ -233,7 +236,7 @@ final class Controller: NSObject, NSApplicationDelegate {
  }
  func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool) -> Bool { showSettings(); return true }
  @objc func openStrip() { toggle() }
- @objc func refreshSettings() { refreshSettingsUI() }
+ @objc func refreshSettings() { discovery.invalidate(); refreshSettingsUI() }
  @objc func changeLogin(_ sender:NSButton) {
   do {
    if sender.state == .on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
