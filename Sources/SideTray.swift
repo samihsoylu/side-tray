@@ -44,6 +44,9 @@ final class Controller: NSObject, NSApplicationDelegate {
  var startupRecoveryComplete=false
  var recoveryBlocked=false
  var visibilityPaused=false
+ var sharedVisible=Set<String>()
+ var unhiddenApps=Set<String>()
+ var effectiveVisible:Set<String> { placement.visible.union(sharedVisible) }
  var wakeRecovery=WakeRecovery()
  var setupReadiness=WakeRecovery(delays:[0.3,2,5])
  var setupPermissionsWereReady=false
@@ -65,6 +68,7 @@ final class Controller: NSObject, NSApplicationDelegate {
  }
  #if SIDETRAY_UX_FIXTURE
  // Test snapshots never grant OS access or run native visibility operations.
+ var fixtureMouseDown=false
  var fixtureWakeAttempt:((Int,@escaping(Bool)->Void)->Void)?
  var fixtureRestoreVisibility:(()->Void)?
  var fixtureReadinessCheck:((@escaping()->Void)->Void)?

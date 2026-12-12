@@ -40,13 +40,13 @@ private func spacer() -> NSView { let view=NSView(); view.setContentHuggingPrior
 
 private final class AppRow {
  let view:NSStackView
+ let icon=NSImageView()
  let check:NSButton
  let state=label("")
  let forget:NSButton
  var widthConstraint:NSLayoutConstraint?
  init(bundle:String,owner:Controller) {
-  let icon=NSImageView(); icon.imageScaling = .scaleProportionallyDown; icon.setAccessibilityElement(false)
-  icon.image=NSWorkspace.shared.urlForApplication(withBundleIdentifier:bundle).map { NSWorkspace.shared.icon(forFile:$0.path) }
+  icon.imageScaling = .scaleProportionallyDown; icon.setAccessibilityElement(false)
   icon.translatesAutoresizingMaskIntoConstraints=false
   NSLayoutConstraint.activate([icon.widthAnchor.constraint(equalToConstant:20),icon.heightAnchor.constraint(equalToConstant:20)])
   check=NSButton(checkboxWithTitle:owner.placement.names[bundle] ?? bundle,target:owner,action:#selector(Controller.changeVisibility(_:)))
@@ -306,8 +306,15 @@ final class SettingsUI:NSObject {
   appHelp.stringValue=owner.wakeRecovery.isActive ? "Restoring your saved menu bar layout after wake…" : owner.visibilityPaused ? "Menu bar management is paused. Choose Retry in Permissions." : owner.accessReady ? "Choose which apps stay in the menu bar. Everything else appears in SideTray." : "Finish the permissions in the Permissions tab to choose your apps."
   start.isHidden = !owner.setupPending; start.isEnabled=owner.accessReady && !owner.visibilityPaused && !owner.wakeRecovery.isActive && !owner.setupReadiness.isActive && !owner.placementBusy
   refresh.isHidden=owner.setupPending; refresh.isEnabled = !owner.placementBusy
-  checkPermissions.title = (!needsPermission && (!owner.accessReady || owner.visibilityPaused)) || recovering ? "Retry" : "Check Permissions"
-  checkPermissions.isHidden = needsPermission
+  let partial = !owner.unhiddenApps.isEmpty && owner.canManageVisibility
+  if partial {
+   setupTitle.stringValue="One app stayed in the menu bar"
+   setupDescription.isHidden=false
+   setupDescription.stringValue="Your other apps are arranged. Retry to hide the remaining icon."
+  }
+  checkPermissions.title="Retry"
+  checkPermissions.isHidden = needsPermission || owner.wakeRecovery.isActive || owner.setupReadiness.isActive ||
+   owner.permissionRecovery.state == .resuming || (owner.accessReady && !owner.visibilityPaused && !recovering && !partial)
   checkPermissions.isEnabled = !owner.checkingPermissions && !owner.setupReadiness.isActive && owner.permissionRecovery.state != .resuming
   if !owner.menuManagementSupported {
    window.title="SideTray Settings"
@@ -346,12 +353,20 @@ final class SettingsUI:NSObject {
   }
   for (index,bundle) in bundles.enumerated() {
    guard let row=rows[bundle] else { continue }
-   let running=NSRunningApplication.runningApplications(withBundleIdentifier:bundle).first != nil
-   let installed=NSWorkspace.shared.urlForApplication(withBundleIdentifier:bundle) != nil
+   let app=NSRunningApplication.runningApplications(withBundleIdentifier:bundle).first
+   let url=NSWorkspace.shared.urlForApplication(withBundleIdentifier:bundle)
+   let running=app != nil
+   let installed=url != nil
+   row.icon.image=app?.icon ?? url.map { NSWorkspace.shared.icon(forFile:$0.path) }
+    ?? NSImage(systemSymbolName:"app",accessibilityDescription:nil)
    row.check.title=owner.placement.names[bundle] ?? bundle
    row.check.tag=index; row.check.state=owner.placement.visible.contains(bundle) ? .on : .off
    row.check.isEnabled=owner.accessReady && !owner.visibilityPaused && !owner.wakeRecovery.isActive && !owner.placementBusy && !owner.openingMenu
    row.state.stringValue=running ? "" : installed ? "Not running" : "Unavailable"
+   if running && !owner.setupPending {
+    if owner.unhiddenApps.contains(bundle) { row.state.stringValue="Still visible · Retry in Permissions" }
+    else if owner.sharedVisible.contains(bundle) && !owner.placement.visible.contains(bundle) { row.state.stringValue="Shares a visible icon" }
+   }
    row.forget.isHidden=running || installed; row.forget.isEnabled = !owner.placementBusy
   }
   empty.isHidden = !bundles.isEmpty

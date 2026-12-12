@@ -137,7 +137,8 @@ extension Controller {
   let anchor=CGRect(x:screen.frame.minX+slot.frame.minX-bounds.minX,
                     y:screen.frame.maxY-rowHeight,
                     width:slot.frame.width,height:rowHeight)
-  current=availableEntries(from:slots).filter { entry in entry.app.bundleIdentifier.map { !placement.visible.contains($0) } ?? false }
+  let shown=effectiveVisible.union(unhiddenApps.intersection(slots.map(\.bundle)))
+  current=availableEntries(from:slots).filter { entry in entry.app.bundleIdentifier.map { !shown.contains($0) } ?? false }
   let frame=TrayGeometry.frame(anchor:anchor,screen:screen.frame,count:current.count)
   renderTray(frame:frame)
  }
