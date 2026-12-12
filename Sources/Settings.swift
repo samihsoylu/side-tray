@@ -161,7 +161,7 @@ final class SettingsUI:NSObject {
   controlOpen.target=owner; controlOpen.action=#selector(Controller.openPermissions)
   revealApp.target=owner; revealApp.action=#selector(Controller.showPermissionApp)
   dataOpen.target=owner; dataOpen.action=#selector(Controller.openMenuDataPermissions)
-  permissionApp.image=NSWorkspace.shared.icon(forFile:Bundle.main.bundlePath)
+  permissionApp.image=Controller.bundledIcon
   permissionApp.imageScaling = .scaleProportionallyDown
   permissionApp.toolTip="Drag SideTray into the Device Control or Full Disk Access list in System Settings."
   permissionApp.setAccessibilityLabel("SideTray app — drag into the permission list")
@@ -181,7 +181,7 @@ final class SettingsUI:NSObject {
   let about=NSButton(image:NSImage(systemSymbolName:"info.circle",accessibilityDescription:"About SideTray")!,target:owner,action:#selector(Controller.openAbout)); about.isBordered=false; about.toolTip="About SideTray"; about.setAccessibilityLabel("About SideTray")
   let footer=stack([about,spacer()],horizontal:true)
   let appIcon=NSImageView(); appIcon.imageScaling = .scaleProportionallyDown
-  if let url=Bundle.main.url(forResource:"SideTray",withExtension:"icns") { appIcon.image=NSImage(contentsOf:url) }
+  appIcon.image=Controller.bundledIcon
   appIcon.setAccessibilityElement(false)
   appIcon.translatesAutoresizingMaskIntoConstraints=false
   NSLayoutConstraint.activate([appIcon.widthAnchor.constraint(equalToConstant:28),appIcon.heightAnchor.constraint(equalToConstant:28)])
@@ -392,7 +392,7 @@ extension Controller {
    .applicationName:"SideTray",
    .credits:credits
   ]
-  if let url=Bundle.main.url(forResource:"SideTray",withExtension:"icns"),let image=NSImage(contentsOf:url) {
+  if let image=Controller.bundledIcon {
    options[.applicationIcon]=image
   }
   NSApp.activate(ignoringOtherApps:true)

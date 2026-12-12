@@ -4,6 +4,9 @@ import ServiceManagement
 import Darwin
 
 final class Controller: NSObject, NSApplicationDelegate {
+ // Our own artwork is already in the bundle. Settings and the drag source
+ // should never wait for the system icon service to look up this process.
+ static let bundledIcon=Bundle.main.url(forResource:"SideTray",withExtension:"icns").flatMap { NSImage(contentsOf:$0) }
  var status: NSStatusItem!
  var panel: TrayPanel!
  var displayRevision=0
@@ -129,7 +132,7 @@ final class Controller: NSObject, NSApplicationDelegate {
  var accessReady:Bool { menuManagementSupported && controlAccessGranted && isInstalled && menuDataReadable && startupRecoveryComplete && !recoveryBlocked && recoveryHelperRunning }
  var canManageVisibility:Bool { accessReady && !visibilityPaused && !wakeRecovery.isActive && !setupPending && !permissionRecovery.isActive }
  func applicationDidFinishLaunching(_ notification: Notification) {
-  if let url=Bundle.main.url(forResource:"SideTray",withExtension:"icns"),let icon=NSImage(contentsOf:url) {
+  if let icon=Self.bundledIcon {
    NSApp.applicationIconImage=icon
   }
   updates.changed={ [weak self] in

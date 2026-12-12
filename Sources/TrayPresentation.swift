@@ -159,7 +159,8 @@ extension Controller {
   panel.keyboardItems=[]; trayErrorBundle=nil
   for (index,entry) in current.enumerated() {
    let icon=ReorderableButton(frame:NSRect(x:CGFloat(index)*itemWidth,y:0,width:itemWidth,height:height))
-   let image=entry.app.icon?.copy() as? NSImage
+   let source=entry.app.processIdentifier == getpid() ? Self.bundledIcon : entry.app.icon
+   let image=source?.copy() as? NSImage
    image?.size=NSSize(width:iconSize,height:iconSize)
    icon.image=image; icon.imageScaling = .scaleProportionallyDown; icon.isBordered=false
    icon.toolTip=(entry.app.localizedName ?? "App")+" — Drag to reorder"; icon.setAccessibilityLabel(entry.app.localizedName ?? "App")

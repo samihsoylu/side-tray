@@ -76,7 +76,7 @@ final class UXFixture:NSObject {
   let window=NSWindow(contentRect:NSRect(x:100,y:200,width:500,height:180),styleMask:[.titled,.closable],backing:.buffered,defer:false)
   window.title="SideTray Permission Drag Test"; window.isReleasedWhenClosed=false
   let icon=PermissionAppIcon(frame:NSRect(x:30,y:60,width:64,height:64))
-  icon.image=NSWorkspace.shared.icon(forFile:Bundle.main.bundlePath); icon.imageScaling = .scaleProportionallyDown
+  icon.image=Controller.bundledIcon; icon.imageScaling = .scaleProportionallyDown
   window.contentView?.addSubview(icon)
   window.contentView?.addSubview(PermissionDragTarget(frame:NSRect(x:155,y:30,width:320,height:120)))
   dragWindow=window; window.makeKeyAndOrderFront(nil)
@@ -333,6 +333,7 @@ final class UXFixture:NSObject {
   owner.setupReadiness.cancel(); owner.visibilityPaused=false
   owner.showSettings(destination:"permissions")
   let dragIcon=views(owner.settings!.contentView!).compactMap { $0 as? PermissionAppIcon }.first
+  try check(dragIcon?.image != nil && dragIcon?.image === Controller.bundledIcon,"Drag source needs the packaged icon")
   try check(dragIcon?.appURL == Bundle.main.bundleURL,"Drag must identify the current app")
   print("PASS: explicit permission route, bounded readiness retries, cancellation and durable setup after first-layout failure")
   // Production controller/presentation with injected access and resume results.
@@ -543,7 +544,9 @@ final class UXFixture:NSObject {
 }
 @main struct UXMain {
  static func main() {
+  setbuf(stdout,nil)
   let app=NSApplication.shared
+  if let icon=Controller.bundledIcon { app.applicationIconImage=icon }
   let fixture=UXFixture()
   do {
    if CommandLine.arguments.contains("--verify-failure-reporting") { try check(false,"Expected test-runner failure") }

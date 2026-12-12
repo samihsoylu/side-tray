@@ -28,7 +28,19 @@ jobs:
       - name: Check isolated AppKit interactions
         run: |
           sh scripts/build-ux-fixture.sh
-          SIDETRAY_PREVIEWS=build/previews build/SideTrayUXFixture.app/Contents/MacOS/SideTrayUXFixture --self-test
+          SIDETRAY_PREVIEWS=build/previews build/SideTrayUXFixture.app/Contents/MacOS/SideTrayUXFixture --self-test &
+          fixture=$!
+          # Capture the main thread if AppKit stalls on a hosted runner.
+          # The test process still determines the result, including failures.
+          for second in {1..90}; do
+            kill -0 "$fixture" 2>/dev/null || break
+            sleep 1
+          done
+          if kill -0 "$fixture" 2>/dev/null; then
+            sample "$fixture" 1 -file "$RUNNER_TEMP/fixture.txt" &&
+              awk '/^Call graph:/{left=46} left>0 {print; left--}' "$RUNNER_TEMP/fixture.txt" || true
+          fi
+          wait "$fixture"
       - name: Save isolated interface previews
         uses: actions/upload-artifact@v4
         with:
