@@ -426,6 +426,11 @@ final class UXFixture:NSObject {
   let last=owner.panel.keyboardItems.last!
   try check(owner.panel.firstResponder === last)
   try check(scroll.documentVisibleRect.contains(last.frame),"Keyboard End must expose the whole last icon")
+  owner.trayDisplay=123; owner.trayAnchor=owner.panel.frame
+  let previousDisplay=owner.displayRevision
+  owner.displayChanged()
+  try check(!owner.panel.isVisible && owner.trayDisplay == nil && owner.trayAnchor == nil &&
+            owner.displayRevision != previousDisplay,"Disconnect must invalidate the old menu target")
   // Exercise actual NSButtonCell image layout, not only the requested NSImage size.
   let sizingSample=Entry(app:NSRunningApplication.current,element:AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier),frame:nil)
   for rowHeight:CGFloat in [22,24,33,37] {

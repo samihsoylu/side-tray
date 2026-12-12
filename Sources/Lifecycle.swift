@@ -100,6 +100,15 @@ extension Controller {
    }
   })
  }
+ func displayChanged() {
+  displayRevision += 1
+  trayDisplay=nil; trayAnchor=nil
+  discovery.invalidate()
+  ordering.cancel()
+  dismissTray()
+  activation.cancel()
+  arrangeControl()
+ }
  func installLifecycle() {
   func observe(_ center:NotificationCenter,_ name:Notification.Name,_ action:@escaping()->Void) {
    observers.append((center,center.addObserver(forName:name,object:nil,queue:.main) { _ in action() }))
@@ -129,7 +138,7 @@ extension Controller {
   observe(workspace,NSWorkspace.didWakeNotification) { [weak self] in self?.handleWake() }
   observe(workspace,NSWorkspace.willSleepNotification) { [weak self] in self?.handleSleep() }
   observe(workspace,NSWorkspace.activeSpaceDidChangeNotification) { [weak self] in self?.dismissTray() }
-  observe(NotificationCenter.default,NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.dismissTray(); self?.trayDisplay=nil; self?.activation.cancel() }
+  observe(NotificationCenter.default,NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.displayChanged() }
   permissionTimer=Timer.scheduledTimer(withTimeInterval:3,repeats:true) { [weak self] _ in
    guard let self,self.menuManagementSupported else { return }
    self.scheduleControlArrangement()

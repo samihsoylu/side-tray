@@ -62,6 +62,19 @@ import CoreGraphics
   assert(TrayGeometry.anchorIndex(frames:frames,screens:[primaryCG,secondaryCG],point:CGPoint(x:900,y:800)) == 0)
   assert(TrayGeometry.anchorIndex(frames:[],screens:[primaryCG],point:nil) == nil)
   assert(TrayGeometry.anchorIndex(frames:frames,screens:[],point:nil) == 0)
+  // Disconnect between the initial click and AX enumeration. Ignore stale slots.
+  assert(TrayGeometry.anchorIndex(frames:frames,screens:[secondaryCG],point:nil) == 1)
+  assert(TrayGeometry.anchorIndex(frames:frames,screens:[primaryCG],point:CGPoint(x:-80,y:215)) == 0)
+  assert(TrayGeometry.anchorIndex(frames:[secondaryButton],screens:[primaryCG],point:nil) == nil)
+  for height:CGFloat in [22,24,32,37] {
+   for screen in [primaryCG,secondaryCG,CGRect(x:350,y:-1200,width:1920,height:1200)] {
+    let anchor=CGRect(x:screen.midX-14,y:screen.maxY-height,width:28,height:height)
+    for count in [0,1,7,30,120] {
+     let row=TrayGeometry.frame(anchor:anchor,screen:screen,count:count)
+     assert(screen.contains(row) && row.midX == anchor.midX && row.maxY == anchor.minY-2)
+    }
+   }
+  }
   print("PASS: clicked-display selection, pointer-display fallback, horizontal centering, both screen edges, width cap, menu clearance, empty state, negative-origin display")
  }
 }

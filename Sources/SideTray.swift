@@ -6,6 +6,7 @@ import Darwin
 final class Controller: NSObject, NSApplicationDelegate {
  var status: NSStatusItem!
  var panel: TrayPanel!
+ var displayRevision=0
  var trayAnchor:CGRect?
  var trayDisplay:CGDirectDisplayID?
  var current=[Entry]()

@@ -3,12 +3,13 @@ import CoreGraphics
 
 struct TrayGeometry {
  static func anchorIndex(frames:[CGRect],screens:[CGRect],point:CGPoint?) -> Int? {
-  guard !frames.isEmpty else { return nil }
-  guard let point else { return frames.startIndex }
-  if let hit=frames.firstIndex(where:{ $0.contains(point) }) { return hit }
+  // Accessibility can briefly retain slots for a disconnected monitor.
+  let live=frames.indices.filter { index in screens.isEmpty || screens.contains { $0.contains(frames[index]) } }
+  guard let point else { return live.first }
+  if let hit=live.first(where:{ frames[$0].contains(point) }) { return hit }
   if let screen=screens.first(where:{ $0.contains(point) }),
-     let index=frames.firstIndex(where:{ screen.contains($0) }) { return index }
-  return frames.startIndex
+     let index=live.first(where:{ screen.contains(frames[$0]) }) { return index }
+  return live.first
  }
  // Read the target display each time. Accessibility can report only the
  // glyph's bounds, and a menu bar on another display may have a different height.

@@ -114,7 +114,7 @@ extension Controller {
   let displays=NSScreen.screens.compactMap { $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
   let point=NSApp.currentEvent?.cgEvent?.location ?? CGEvent(source:nil)?.location
   guard let index=TrayGeometry.anchorIndex(frames:anchors.map(\.frame),screens:displays.map(CGDisplayBounds),point:point) else {
-   visibilityMessage="SideTray’s menu bar button is unavailable. Check Permissions and installation."; showSettings(); return
+   visibilityMessage="SideTray’s menu bar button is unavailable. Try opening the tray again when the menu bar is visible."; showSettings(); return
   }
   let slot=anchors[index]
   guard
@@ -122,7 +122,7 @@ extension Controller {
          guard let id=screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { return false }
          return CGDisplayBounds(id).contains(slot.frame)
         }),let display=screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else {
-   visibilityMessage="SideTray’s menu bar button is unavailable. Check Permissions and installation."; showSettings(); return
+   visibilityMessage="SideTray’s menu bar button is unavailable. Try opening the tray again when the menu bar is visible."; showSettings(); return
   }
   let bounds=CGDisplayBounds(display)
   trayDisplay=display
@@ -244,8 +244,9 @@ extension Controller {
  func forwardClick(_ fresh:Entry,completion: @escaping () -> Void = {}) {
   guard let bundle=fresh.app.bundleIdentifier else { completion(); return }
   dismissTray()
+  let revision=displayRevision
   activation.open(bundle:bundle,display:trayDisplay) { observed in
-   if !observed { self.showMenuFailure(bundle) }
+   if revision == self.displayRevision && !observed { self.showMenuFailure(bundle) }
    completion()
   }
  }
@@ -280,7 +281,13 @@ extension Controller {
   openingMenu=true
   stopMenuWatch()
   dismissTray()
+  let revision=displayRevision
   applyVisibility(reveal:bundle) { ok in
+   guard revision == self.displayRevision else {
+    self.openingMenu=false
+    if ok && self.canManageVisibility { self.applyVisibility() }
+    return
+   }
    guard ok else { self.openingMenu=false; self.showSettings(); return }
    self.activation.open(bundle:bundle,display:self.trayDisplay) { observed in
     guard !self.suspended else { self.openingMenu=false; return }
@@ -292,6 +299,7 @@ extension Controller {
     } else {
      self.applyVisibility { restored in
       self.openingMenu=false
+      guard revision == self.displayRevision else { return }
       if restored { self.showMenuFailure(bundle) }
       else { self.showSettings(destination:"permissions") }
      }

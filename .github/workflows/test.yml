@@ -1,0 +1,37 @@
+name: SideTray checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sidetray-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test Swift logic and feed generation
+        run: sh scripts/test.sh
+      - name: Check isolated AppKit interactions
+        run: |
+          sh scripts/build-ux-fixture.sh
+          build/SideTrayUXFixture.app/Contents/MacOS/SideTrayUXFixture --self-test
+      - name: Check universal build and bundled licenses
+        if: matrix.os == 'macos-26'
+        run: |
+          SIDETRAY_ADHOC=1 SIDETRAY_STAGE_ONLY=1 sh scripts/build-prototype.sh
+          sh scripts/check-bundle-licenses.sh build/staging/SideTray.app
+          lipo -verify_arch arm64 x86_64 build/staging/SideTray.app/Contents/MacOS/SideTray
