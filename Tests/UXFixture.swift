@@ -100,6 +100,8 @@ final class UXFixture:NSObject {
   for button in owner.panel.keyboardItems { button.target=nil; button.action=nil; button.menu=nil }
  }
  private var clicks=0
+ private var selectedTag:Int?
+ @objc func recordSelection(_ button:NSButton) { selectedTag=button.tag }
  @objc func recordClick() { clicks += 1 }
  @objc func quit() { NSApp.terminate(nil) }
  func selfTest() throws {
@@ -466,6 +468,26 @@ final class UXFixture:NSObject {
   try check(scroll.frame.maxX <= more.frame.minX,"Overflow control must not cover the final app's click target")
   owner.scrollTrayForward()
   try check(scroll.contentView.bounds.minX>0,"More apps must advance the viewport")
+  for button in owner.panel.keyboardItems { button.target=self; button.action=#selector(recordSelection(_:)) }
+  func press(_ code:UInt16) throws {
+   let event=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:owner.panel.windowNumber,context:nil,characters:"",charactersIgnoringModifiers:"",isARepeat:false,keyCode:code)!
+   try check(owner.panel.handleKey(event))
+  }
+  let firstVisible=owner.panel.keyboardItems.first { scroll.documentVisibleRect.contains($0.frame) }!
+  try press(36)
+  try check(selectedTag == firstVisible.tag,"Return after paging must open a visible app, got \(String(describing:selectedTag)) instead of \(firstVisible.tag)")
+  try press(124)
+  try check(owner.panel.firstResponder === firstVisible,"Arrow navigation must start on this page")
+  try press(119)
+  owner.scrollTrayBackward()
+  let previousPage=scroll.documentVisibleRect
+  try press(49)
+  try check(selectedTag == owner.panel.keyboardItems.first { previousPage.contains($0.frame) }?.tag,"Space must not activate a stale selection from another page")
+  try press(123)
+  try check(owner.panel.firstResponder === owner.panel.keyboardItems.last { previousPage.contains($0.frame) },"Backwards navigation must ignore an offscreen selection")
+  for button in owner.panel.keyboardItems { button.action=nil; button.target=nil }
+  print("PASS: Return, Space and arrow keys follow the visible tray page")
+  owner.panel.makeFirstResponder(nil)
   let maxX=scroll.documentView!.bounds.width-scroll.contentSize.width
   for _ in 0..<20 where scroll.contentView.bounds.minX<maxX-1 { owner.scrollTrayForward() }
   try check(abs(scroll.contentView.bounds.minX-maxX)<1)
