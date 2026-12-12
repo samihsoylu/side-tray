@@ -26,6 +26,7 @@ final class UpdateFixture:NSObject,NSApplicationDelegate {
   updates.changed={ [weak self] in
    guard let self else { return }; self.status.stringValue=self.updates.message
    self.install.isEnabled=self.updates.candidate != nil && !self.updates.installing
+   if let summary=self.updates.candidate?.summary { print("SUMMARY: \(summary)") }
    print("UPDATE_STATE: \(self.updates.message)"); fflush(stdout)
    if CommandLine.arguments.contains("--install-when-ready"),self.updates.candidate != nil,!self.triggeredInstall {
     self.triggeredInstall=true

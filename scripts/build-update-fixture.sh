@@ -50,3 +50,6 @@ else:
  raise ValueError('SIDETRAY_UPDATE_FORMAT must be zip or dmg')
 PY
 build/dependencies/Sparkle-2.10.0/bin/generate_appcast --ed-key-file "$fixture_root/test-key" --channel beta --download-url-prefix http://127.0.0.1:18743/ "$fixture_root/release"
+printf '%s\n' '- Test tray improvements' '- Test recovery' > "$fixture_root/notes.md"
+python3 scripts/merge-appcast.py "$fixture_root/release/appcast.xml" "" 0.0.2 "$fixture_root/notes.md"
+build/dependencies/Sparkle-2.10.0/bin/sign_update --ed-key-file "$fixture_root/test-key" "$fixture_root/release/appcast.xml"
