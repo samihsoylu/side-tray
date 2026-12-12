@@ -157,6 +157,21 @@ final class UXFixture:NSObject {
   try renderPreview(owner.settings!.contentView!,name:"partial-retry")
   owner.recheckPermissions()
   try check(owner.unhiddenApps.isEmpty,"Explicit Retry must recheck the isolated icon")
+  owner.fixtureHelperRunning=false; owner.recoveryBlocked=true
+  owner.preserveInterruptedLayout()
+  owner.fixtureHelperRunning=true; owner.recoveryBlocked=false
+  var resumes=0
+  owner.fixtureResumeVisibility={ done in resumes += 1; done(resumes > 1) }
+  for _ in 0..<4 { owner.updatePermissionRecovery() }
+  owner.refreshSettingsUI()
+  try check(resumes == 0 && !owner.canManageVisibility && visibleButtons().contains("Retry"),"Restarting the helper must retain Retry until the layout is restored")
+  owner.permissionRecovery.retry()
+  for _ in 0..<4 { owner.updatePermissionRecovery() }
+  try check(resumes == 1 && visibleButtons().contains("Retry") && !owner.canManageVisibility,"A failed retry must not loop")
+  owner.permissionRecovery.retry(); owner.updatePermissionRecovery()
+  try check(resumes == 2 && owner.canManageVisibility && !visibleButtons().contains("Retry"),"Successful resume restores the healthy state")
+  owner.fixtureResumeVisibility=nil; owner.permissionRecovery=PermissionRecovery()
+  print("PASS: helper restart with unchanged grants preserves Retry and bounds failed resume")
   var restorations=0
   owner.fixtureRestoreVisibility={ restorations += 1 }
   owner.pauseAfterVisibilityFailure()
@@ -280,6 +295,10 @@ final class UXFixture:NSObject {
   var reconciliations=0
   owner.fixtureReconcileLayout={ reconciliations += 1 }
   owner.toggle()
+  owner.unhiddenApps=["relaunch","unrelated"]
+  owner.workspaceChanged("relaunch")
+  try check(owner.unhiddenApps == ["unrelated"],"Rapid relaunch must clear only the old process exception")
+  owner.unhiddenApps=[]
   owner.workspaceLayoutPending=true
   owner.discoverLateApps()
   try check(owner.workspaceLayoutPending && reconciliations == 0,"Keep a launch pending while the tray is open")
@@ -288,7 +307,11 @@ final class UXFixture:NSObject {
   try check(!owner.workspaceLayoutPending && reconciliations == 1,"Apply the deferred preferences even when no icon is visible")
   owner.sharedVisible=["pinned"]
   owner.reconcileSlots([])
+  owner.fixtureMouseDown=true
   owner.reconcileSlots([slot("pinned",2,65)])
+  try check(owner.controlArrangementPending && arrangeTasks.isEmpty,"Mouse down must defer pending ordering")
+  owner.fixtureMouseDown=false
+  owner.scheduleControlArrangement()
   try check(arrangeTasks.count == 1 && reconciliations == 1,"Late pinned buttons need ordering without rewriting preferences")
   arrangeTasks.removeFirst()()
   owner.reconcileSlots([slot("pinned",2,65)])

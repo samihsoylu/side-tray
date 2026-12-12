@@ -125,6 +125,7 @@ extension Controller {
      if !self.wakeRecovery.isActive && !self.setupReadiness.isActive { self.showSettings(destination:"permissions") }
      return
     }
+    self.preserveInterruptedLayout()
     self.startupRecoveryComplete=true; self.recoveryBlocked=false
     if self.recoveryWatcher?.isRunning != true {
      let watcher=Process(); watcher.executableURL=Bundle.main.executableURL
@@ -147,6 +148,15 @@ extension Controller {
     } else { self.refreshSettingsUI() }
    }
   }
+ }
+ // A passive access check must not mark the menu layout healthy just
+ // because the helper can start again. Retry uses the existing resume path.
+ func preserveInterruptedLayout() {
+  guard startupRecoveryComplete, recoveryBlocked || !recoveryHelperRunning,
+        !setupPending, !wakeRecovery.isActive, !permissionCheckRequested,
+        !permissionRecovery.isActive else { return }
+  permissionRecovery.requireLayoutRetry()
+  visibilityMessage="Menu bar recovery was interrupted. Choose Retry to restore your saved layout."
  }
  @objc func recheckPermissions() {
   logRecovery(.manualRetry)

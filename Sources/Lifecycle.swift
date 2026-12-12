@@ -130,9 +130,10 @@ extension Controller {
   }
   let workspace=NSWorkspace.shared.notificationCenter
   for name in [NSWorkspace.didLaunchApplicationNotification,NSWorkspace.didTerminateApplicationNotification] {
-   observe(workspace,name) { [weak self] in
+   let token=workspace.addObserver(forName:name,object:nil,queue:.main) { [weak self] notification in
     guard let self else { return }
-    self.discovery.invalidate()
+    let app=notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+    self.workspaceChanged(app?.bundleIdentifier)
     self.workspaceRefresh?.cancel()
     let refresh=DispatchWorkItem { [weak self] in
      guard let self,!self.suspended,!self.terminating else { return }
@@ -149,6 +150,7 @@ extension Controller {
      DispatchQueue.main.asyncAfter(deadline:.now()+7,execute:late)
     }
    }
+   observers.append((workspace,token))
   }
   observe(workspace,NSWorkspace.didWakeNotification) { [weak self] in self?.handleWake() }
   observe(workspace,NSWorkspace.willSleepNotification) { [weak self] in self?.handleSleep() }
@@ -190,6 +192,12 @@ extension Controller {
    self.discoverLateApps()
   }
   permissionTimer?.tolerance=0.4
+ }
+ func workspaceChanged(_ bundle:String?) {
+  discovery.invalidate()
+  // A relaunched process deserves a fresh settling window, even if its old
+  // icon never vanished between two scans.
+  if let bundle { unhiddenApps.remove(bundle) }
  }
  var canReconcileApps:Bool {
   canManageVisibility && !suspended && !terminating && !openingMenu && !placementBusy &&

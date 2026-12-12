@@ -166,7 +166,7 @@ extension Controller {
  var canArrangeControl:Bool {
   canManageVisibility && !suspended && !terminating && !openingMenu && activeMenuBundle == nil &&
   !statusMenuOpen && panel?.isVisible != true && settings?.isVisible != true &&
-  !ordering.isMoving && !visibilityPipeline.isBusy && !placementBusy && !checkingPermissions && !externalMenuOpen
+  !ordering.isMoving && !visibilityPipeline.isBusy && !placementBusy && !checkingPermissions && !wakeMouseDown && !externalMenuOpen
  }
  func scheduleControlArrangement() {
   guard controlArrangementPending,!controlArrangementScheduled,canArrangeControl else { return }
