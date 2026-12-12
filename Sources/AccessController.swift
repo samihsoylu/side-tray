@@ -150,6 +150,7 @@ extension Controller {
  }
  @objc func recheckPermissions() {
   logRecovery(.manualRetry)
+  unhiddenApps.removeAll()
   wakeRecovery.cancel()
   if setupPending { setupReadiness.cancel(); setupPermissionsWereReady=false; probeSetupPermissions(); return }
   #if SIDETRAY_UX_FIXTURE

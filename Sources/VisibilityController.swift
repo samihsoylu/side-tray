@@ -100,8 +100,11 @@ extension Controller {
    let slots=barSlots(); let present=Set(slots.map(\.bundle))
    let result=plan.verify(present:present,own:own)
    let settled=Date() >= deadline
-   if result == .ready || (settled && result.isLocal) {
-    self.sharedVisible=plan.shown.subtracting(self.placement.visible)
+   // An already isolated icon must not impose the full settling delay on
+   // every unrelated menu click. Explicit Retry clears the exception.
+   let isolated=result.isLocal && result.unhidden.isSubset(of:self.unhiddenApps)
+   if result == .ready || isolated || (settled && result.isLocal) {
+    self.sharedVisible=plan.sharedVisible
     self.unhiddenApps=result.unhidden
     self.logRecovery(result.isLocal ? .partialLayout : .visibilityVerified,token:wakeToken ?? 0,
                      metrics:[.slots:slots.count,.unexpectedVisible:result.unhidden.count])

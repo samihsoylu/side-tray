@@ -77,6 +77,13 @@ final class MenuBarOrdering {
   generation += 1
   release?.post(tap:.cgSessionEventTap); release=nil; isMoving=false
  }
+ // The same predicate drives both the decision to drag and verification.
+ static func misplaced(slots:[BarSlot],separator:BarSlot,display:CGRect,visible:Set<String>) -> BarSlot? {
+  slots.filter { slot in
+   slot.pid != separator.pid && visible.contains(slot.bundle) && display.contains(slot.frame) &&
+    abs(slot.frame.midY-separator.frame.midY)<2 && separator.frame.maxX > slot.frame.minX+1
+  }.min { $0.frame.minX < $1.frame.minX }
+ }
  func arrange(visible:Set<String>,completion:@escaping(Bool)->Void) {
   guard !isMoving,NSEvent.pressedMouseButtons == 0 else { completion(false); return }
   let own=ProcessInfo.processInfo.processIdentifier
@@ -86,8 +93,9 @@ final class MenuBarOrdering {
    guard let id=screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { return nil }
    let bounds=CGDisplayBounds(id); return bounds.contains(separator.frame) ? bounds : nil
   }).first else { completion(false); return }
-  guard let first=slots.filter({ visible.contains($0.bundle) && display.contains($0.frame) && abs($0.frame.midY-separator.frame.midY)<2 }).min(by: { $0.frame.minX<$1.frame.minX }) else { completion(true); return }
-  if separator.frame.maxX <= first.frame.minX+1 { completion(true); return }
+  guard let first=Self.misplaced(slots:slots,separator:separator,display:display,visible:visible) else {
+   completion(true); return
+  }
   guard let start=verifiedStatusPoint(frame:separator.frame,pid:own) else { completion(false); return }
   let destination=CGPoint(x:first.frame.minX-separator.frame.width/2-2,y:start.y)
   guard display.contains(destination) else { completion(false); return }
@@ -115,8 +123,7 @@ final class MenuBarOrdering {
     guard request == self.generation else { return }
     let latest=barSlots()
     if let separator=latest.first(where: { $0.pid == own && display.contains($0.frame) }) {
-     let shown=latest.filter { visible.contains($0.bundle) && display.contains($0.frame) && abs($0.frame.midY-separator.frame.midY)<2 }
-     if shown.allSatisfy({ separator.frame.maxX <= $0.frame.minX+1 }) {
+     if Self.misplaced(slots:latest,separator:separator,display:display,visible:visible) == nil {
       self.isMoving=false; completion(true); return
      }
     }
