@@ -54,6 +54,13 @@ extension Controller {
    $0[kCGWindowLayer as String] as? Int == 101 && $0[kCGWindowOwnerPID as String] as? Int != Int(ProcessInfo.processInfo.processIdentifier)
   }
  }
+ var wakeMouseDown:Bool {
+  #if SIDETRAY_UX_FIXTURE
+  return fixtureMouseDown
+  #else
+  return NSEvent.pressedMouseButtons != 0
+  #endif
+ }
  func attemptWakeRecovery(token:Int,completion:@escaping(WakeRecovery.Result)->Void) {
   logRecovery(.attemptStarted,token:token)
   func blocked(_ event:RecoveryDiagnostics.Event) { logRecovery(event,token:token); completion(.deferred) }
@@ -62,7 +69,7 @@ extension Controller {
   guard !placementBusy else { blocked(.placementBusy); return }
   guard !ordering.isMoving else { blocked(.orderingBusy); return }
   guard activeMenuBundle == nil else { blocked(.activeMenu); return }
-  guard NSEvent.pressedMouseButtons == 0 else { blocked(.mouseDown); return }
+  guard !wakeMouseDown else { blocked(.mouseDown); return }
   #if SIDETRAY_UX_FIXTURE
   if let attempt=fixtureWakeAttempt { attempt(token) { completion($0 ? .succeeded : .failed) }; return }
   #endif
@@ -83,7 +90,7 @@ extension Controller {
    guard !self.placementBusy else { blocked(.placementBusy); return }
    guard !self.ordering.isMoving else { blocked(.orderingBusy); return }
    guard self.activeMenuBundle == nil else { blocked(.activeMenu); return }
-   guard NSEvent.pressedMouseButtons == 0 else { blocked(.mouseDown); return }
+   guard !wakeMouseDown else { blocked(.mouseDown); return }
    guard !self.externalMenuOpen else { blocked(.externalPopup); return }
    self.visibilityPaused=false; self.permissionRecovery.retry()
    self.logRecovery(.applyingLayout,token:token)
@@ -168,7 +175,9 @@ extension Controller {
  func discoverLateApps() {
   guard canReconcileApps,discovery.fallbackDue() else { return }
     let slots=barSlots()
-    let unexpected=slots.contains { !$0.bundle.hasPrefix("com.apple.") && $0.bundle != Bundle.main.bundleIdentifier && !self.placement.visible.contains($0.bundle) }
+    unhiddenApps.formIntersection(slots.map(\.bundle))
+    let exempt=effectiveVisible.union(unhiddenApps)
+    let unexpected=slots.contains { !$0.bundle.hasPrefix("com.apple.") && $0.bundle != Bundle.main.bundleIdentifier && !exempt.contains($0.bundle) }
     if unexpected {
      self.rememberMenuApps(slots)
      self.discoveringApps=true

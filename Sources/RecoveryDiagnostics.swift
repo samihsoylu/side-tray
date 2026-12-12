@@ -8,7 +8,7 @@ final class RecoveryDiagnostics {
   case menuOpening, placementBusy, orderingBusy, activeMenu, mouseDown
   case checkingAccess, externalPopup, ownButtonMissing, accessNotReady
   case applyingLayout, layoutSucceeded, layoutFailed, wakeSucceeded, wakeExhausted
-  case visibilityVerificationFailed, visibilityVerified, preferenceWriteFailed, restorationFailed, paused, manualRetry
+  case partialLayout, visibilityVerificationFailed, visibilityVerified, preferenceWriteFailed, restorationFailed, paused, manualRetry
  }
  enum Metric:String { case deferrals, slots, missingShown, unexpectedVisible, controlGranted, dataReadable, startupRecovered, recoveryBlocked, helperRunning }
  private let directory:URL

@@ -101,6 +101,11 @@ final class UXFixture:NSObject {
   }
   owner.fixtureInstalled=true; owner.fixtureControlAccess=true; owner.fixtureHelperRunning=true
   owner.setupPending=false; owner.menuDataReadable=true; owner.menuDataAccess = .available; owner.startupRecoveryComplete=true
+  owner.refreshSettingsUI()
+  try check(!visibleButtons().contains("Check Permissions") && !visibleButtons().contains("Retry"),"Healthy grants need no repair")
+  owner.unhiddenApps=["example.app"]; owner.refreshSettingsUI()
+  try check(visibleButtons().contains("Retry") && visibleText().contains("One app stayed"),"Partial failure should allow retry")
+  owner.unhiddenApps=[]
   var restorations=0
   owner.fixtureRestoreVisibility={ restorations += 1 }
   owner.pauseAfterVisibilityFailure()
@@ -155,13 +160,16 @@ final class UXFixture:NSObject {
   try check(staleResult == false && !owner.wakeRecovery.isActive && owner.suspended,"Queued work and completions from the previous wake must be ignored")
   var recoveryEvents=[RecoveryDiagnostics.Event]()
   owner.fixtureRecoveryEvent={ recoveryEvents.append($0) }
-  owner.wakeRecovery=WakeRecovery(maxDeferrals:5,schedule:{ delay,work in wakeTasks.append(work) })
+  owner.wakeRecovery=WakeRecovery(maxDeferrals:6,schedule:{ delay,work in wakeTasks.append(work) })
   owner.suspended=true; owner.openingMenu=true
   owner.handleWake()
   for _ in 0..<4 { wakeTasks.removeFirst()() }
   try check(owner.wakeRecovery.attempts == 0 && owner.wakeRecovery.deferrals == 4 && owner.wakeRecovery.isActive,"An open menu must not consume the real layout budget")
   try check(recoveryEvents.filter { $0 == .menuOpening }.count == 4,"Each readiness skip records its reason")
-  owner.openingMenu=false; owner.fixtureWakeAttempt={ _,done in done(true) }
+  owner.openingMenu=false; owner.fixtureMouseDown=true
+  wakeTasks.removeFirst()()
+  try check(recoveryEvents.contains(.mouseDown) && owner.wakeRecovery.attempts == 0,"Pressed mouse must defer wake")
+  owner.fixtureMouseDown=false; owner.fixtureWakeAttempt={ _,done in done(true) }
   wakeTasks.removeFirst()()
   try check(owner.wakeRecovery.state == .succeeded && recoveryEvents.contains(.wakeSucceeded),"Recovery succeeds after the user closes the menu")
   owner.fixtureRecoveryEvent=nil

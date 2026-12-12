@@ -57,9 +57,9 @@ extension Controller {
    let aliases=menuPreferenceAliases(NSWorkspace.shared.runningApplications)
    visibilityQueue.async {
     do {
-     try self.menuSwitches.applyVisible(visible,known:known,aliases:aliases)
+     let plan=try self.menuSwitches.applyVisible(visible,known:known,aliases:aliases)
      DispatchQueue.main.async {
-      self.verifyMenuBarUpdate(visible:visible,known:known,wakeToken:wakeToken) { ok in
+      self.verifyMenuBarUpdate(plan:plan,wakeToken:wakeToken) { ok in
        if let token=wakeToken,!self.wakeRecovery.accepts(token) { completion(false); return }
        if !ok { self.pauseAfterVisibilityFailure() }
        completion(ok)
@@ -88,23 +88,29 @@ extension Controller {
   }
   if !started { visibilityMessage="This macOS version does not support hiding."; STRestoreVisibility(); completion(false) }
  }
- func verifyMenuBarUpdate(visible:Set<String>,known:Set<String>,wakeToken:Int?=nil,completion:@escaping(Bool)->Void) {
-  let running=Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+ func verifyMenuBarUpdate(plan:MenuLayoutPlan,wakeToken:Int?=nil,completion:@escaping(Bool)->Void) {
   let own=Bundle.main.bundleIdentifier ?? "io.sidetray.prototype"
-  let shown=visible.intersection(known).intersection(running).union([own])
-  let hidden=known.subtracting(visible).filter { !$0.hasPrefix("com.apple.") }
+  // The actual menu action waits for its own live button. A saved preference
+  // cannot make another running app provide a status item on demand.
   var deadline=Date().addingTimeInterval(2)
   var refreshed=false
   func poll() {
    if let token=wakeToken,!self.wakeRecovery.accepts(token) { completion(false); return }
    guard !self.suspended,AXIsProcessTrusted() else { completion(false); return }
    let slots=barSlots(); let present=Set(slots.map(\.bundle))
-   if shown.isSubset(of:present),hidden.isDisjoint(with:present) { self.logRecovery(.visibilityVerified,token:wakeToken ?? 0,metrics:[.slots:slots.count]); completion(true); return }
-   if Date()<deadline { DispatchQueue.main.asyncAfter(deadline:.now()+0.15,execute:poll); return }
-   // A stale MenuBarAgent can acknowledge preference writes without applying
-   // them. Refresh that exact system process once, only after observing a
-   // mismatch, and never while dragging, opening a menu or tracking a popup.
-   self.logRecovery(.visibilityVerificationFailed,token:wakeToken ?? 0,metrics:[.slots:slots.count,.missingShown:shown.subtracting(present).count,.unexpectedVisible:hidden.intersection(present).count])
+   let result=plan.verify(present:present,own:own)
+   let settled=Date() >= deadline
+   if result == .ready || (settled && result.isLocal) {
+    self.sharedVisible=plan.shown.subtracting(self.placement.visible)
+    self.unhiddenApps=result.unhidden
+    self.logRecovery(result.isLocal ? .partialLayout : .visibilityVerified,token:wakeToken ?? 0,
+                     metrics:[.slots:slots.count,.unexpectedVisible:result.unhidden.count])
+    completion(true); return
+   }
+   if !settled { DispatchQueue.main.asyncAfter(deadline:.now()+0.15,execute:poll); return }
+   // Only wider failures can warrant a bounded refresh. Missing app icons
+   // never justify restarting the system service.
+   self.logRecovery(.visibilityVerificationFailed,token:wakeToken ?? 0,metrics:[.slots:slots.count,.missingShown:present.contains(own) ? 0:1,.unexpectedVisible:result.unhidden.count])
    let popupOpen=self.externalMenuOpen
    if !refreshed,!self.wakeRecovery.isActive,!self.openingMenu,self.activeMenuBundle == nil,!self.ordering.isMoving,
       NSEvent.pressedMouseButtons == 0,!popupOpen,present.contains(own),
@@ -174,7 +180,7 @@ extension Controller {
    #if SIDETRAY_UX_FIXTURE
    if let arrange=self.fixtureArrangeControl { arrange(finished); return }
    #endif
-   self.ordering.arrange(visible:self.placement.visible,completion:finished)
+   self.ordering.arrange(visible:self.effectiveVisible,completion:finished)
   }
   #if SIDETRAY_UX_FIXTURE
   if let schedule=fixtureScheduleArrangement { schedule(work); return }

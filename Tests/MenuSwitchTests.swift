@@ -13,6 +13,17 @@ import Foundation
   assert(MenuSwitchCodec.visibilityChanges(states:["app.parent":true,"app.helper":true],visible:[],known:["app.helper"],aliases:aliases) == ["app.helper":false])
   assert(MenuSwitchCodec.visibilityChanges(states:["app.parent":true],visible:["app.otherHelper"],known:["app.helper","app.otherHelper"],aliases:aliases) == ["app.parent":true])
   assert(MenuSwitchCodec.visibilityChanges(states:["unrelated.app":true],visible:[],known:["app.helper"],aliases:aliases).isEmpty)
+  let plan=MenuLayoutPlan(states:["app.parent":true,"other":true],visible:["tray","delayed"],known:["app.helper","app.otherHelper","other"],aliases:aliases)
+  assert(plan.verify(present:["tray"],own:"tray") == .ready, "An app may not currently draw its own icon")
+  assert(plan.verify(present:["tray","app.helper","app.otherHelper"],own:"tray") == .local(["app.helper","app.otherHelper"]))
+  assert(plan.verify(present:["tray","app.helper","other"],own:"tray") == .failed(["app.helper","other"]))
+  assert(plan.verify(present:["delayed"],own:"tray") == .failed([]))
+  let shared=MenuLayoutPlan(states:["app.parent":false],visible:["app.helper"],known:["app.helper","app.otherHelper"],aliases:aliases)
+  assert(shared.verify(present:["tray","app.otherHelper"],own:"tray") == .ready)
+  assert(shared.shown.contains("app.otherHelper"))
+  let exact=MenuLayoutPlan(states:["app.parent":false,"app.otherHelper":true],visible:["app.helper"],known:["app.helper","app.otherHelper"],aliases:aliases)
+  assert(exact.verify(present:["tray","app.otherHelper"],own:"tray") == .local(["app.otherHelper"]))
+  print("PASS: optional native icons, shared owners, exact overrides, single-app isolation and system-wide failure")
   let keyA:[String:Any]=["bundle":["_0":"app.a"]]
   let keyB:[String:Any]=["bundle":["_0":"app.b"]]
   let rows:[Any]=[keyA,["isAllowed":false,"other":"retain"],keyB,["isAllowed":true],["unmanaged":"retain"],["opaque":7]]

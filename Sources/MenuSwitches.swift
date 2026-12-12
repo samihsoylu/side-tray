@@ -91,12 +91,7 @@ enum MenuSwitchCodec {
  // A helper can own the AX button while its enclosing app owns the native switch.
  // Exact records win. Shared owners remain visible if any selected helper needs them.
  static func visibilityChanges(states:[String:Bool],visible:Set<String>,known:Set<String>,aliases:[String:[String]]) -> [String:Bool] {
-  var changes=[String:Bool]()
-  for id in known.union(visible) where !id.hasPrefix("com.apple.") {
-   guard let owner=([id]+(aliases[id] ?? [])).first(where:{ states[$0] != nil && !$0.hasPrefix("com.apple.") }) else { continue }
-   changes[owner]=(changes[owner] ?? false) || visible.contains(id)
-  }
-  return changes
+  MenuLayoutPlan(states:states,visible:visible,known:known,aliases:aliases).changes
  }
  static func updatedDomain(_ domain:Data,changes:[String:Bool]) throws -> Data {
   guard var outer=try PropertyListSerialization.propertyList(from:domain,format:nil) as? [String:Any] else { throw MenuSwitchError.unexpectedFormat }
@@ -182,9 +177,11 @@ final class MenuSwitches {
   } catch { return MenuDataAccess.failure(error) }
  }
  var hasRecoveryRecord:Bool { FileManager.default.fileExists(atPath:journal.path) }
- func applyVisible(_ visible:Set<String>,known:Set<String>,aliases:[String:[String]]=[:]) throws {
-  let states=try MenuSwitchCodec.states(read())
-  try apply(MenuSwitchCodec.visibilityChanges(states:states,visible:visible,known:known,aliases:aliases))
+ @discardableResult
+ func applyVisible(_ visible:Set<String>,known:Set<String>,aliases:[String:[String]]=[:]) throws -> MenuLayoutPlan {
+  let plan=MenuLayoutPlan(states:try MenuSwitchCodec.states(read()),visible:visible,known:known,aliases:aliases)
+  try apply(plan.changes)
+  return plan
  }
  private func write(_ changes:[String:Bool],basedOn snapshot:Data) throws {
   let data=try MenuSwitchCodec.updatedDomain(snapshot,changes:changes)
