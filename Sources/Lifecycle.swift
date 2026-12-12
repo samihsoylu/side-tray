@@ -1,6 +1,20 @@
 import AppKit
 import ApplicationServices
 
+struct QuitRecoveryWarning {
+ let buttons=["Keep SideTray Open","Quit Anyway"]
+ let informativeText:String
+ init(_ failure:Error) {
+  informativeText=recoveryExplanation(failure)+" Quitting now may leave icons hidden until access is restored and SideTray is opened again."
+ }
+ func makeAlert() -> NSAlert {
+  let alert=NSAlert(); alert.alertStyle = .warning
+  alert.messageText="Some menu bar icons could not be restored"
+  alert.informativeText=informativeText
+  for title in buttons { alert.addButton(withTitle:title) }
+  return alert
+ }
+}
 
 extension Controller {
  func applicationDidBecomeActive(_ notification:Notification) {
@@ -215,7 +229,7 @@ extension Controller {
       sender.reply(toApplicationShouldTerminate:false)
       self.showSettings(destination:"permissions"); return
      }
-     let alert=self.quitRecoveryAlert(failure)
+     let alert=QuitRecoveryWarning(failure).makeAlert()
      NSApp.activate(ignoringOtherApps:true)
      if alert.runModal() == .alertFirstButtonReturn {
       self.terminating=false; self.suspended=false
@@ -240,13 +254,6 @@ extension Controller {
    }
   }
   return .terminateLater
- }
- func quitRecoveryAlert(_ failure:Error) -> NSAlert {
-  let alert=NSAlert(); alert.alertStyle = .warning
-  alert.messageText="Some menu bar icons could not be restored"
-  alert.informativeText=recoveryExplanation(failure)+" Quitting now may leave icons hidden until access is restored and SideTray is opened again."
-  alert.addButton(withTitle:"Keep SideTray Open"); alert.addButton(withTitle:"Quit Anyway")
-  return alert
  }
  func applicationWillTerminate(_ notification: Notification) { wakeRecovery.cancel(); setupReadiness.cancel(); suspended=true; stopMenuWatch(); permissionTimer?.invalidate();
   activation.cancel(); ordering.cancel(); shortcut.unregister(); for (center,token) in observers { center.removeObserver(token) }; STRestoreVisibility(); if let monitor { NSEvent.removeMonitor(monitor) }; if let localMonitor { NSEvent.removeMonitor(localMonitor) } }

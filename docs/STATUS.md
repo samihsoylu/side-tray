@@ -120,7 +120,7 @@ Published as [0.2.0 Beta](https://github.com/samihsoylu/side-tray/releases/tag/v
 
 ## Remaining compatibility evidence
 
-Second-Mac setup, Intel execution, multiple displays and ordinary sleep/login cycles require user testing. The implementation depends on macOS 27's internal menu-bar preferences; other major versions are blocked pending validation. Simultaneous menu-bar managers are unsupported.
+SideTray supports macOS 26 and 27. Both depend on internal menu bar preferences. See [remaining hardware and lifecycle checks](MACOS-COMPATIBILITY.md#display-checks-before-release). Simultaneous menu-bar managers are unsupported.
 
 ## Deferred
 
