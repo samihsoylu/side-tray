@@ -20,6 +20,7 @@ final class Controller: NSObject, NSApplicationDelegate {
  let placement=PlacementStore()
  let discovery=DiscoveryPolicy()
  var workspaceRefresh:DispatchWorkItem?
+ var workspaceLayoutPending=false
  var lateDiscovery:DispatchWorkItem?
  var setupPending=SetupProgress.needsSetup()
  var permissionRecovery=PermissionRecovery()
@@ -73,6 +74,7 @@ final class Controller: NSObject, NSApplicationDelegate {
  #if SIDETRAY_UX_FIXTURE
  // Test snapshots never grant OS access or run native visibility operations.
  var fixtureMouseDown=false
+ var fixtureReconcileLayout:(()->Void)?
  var fixtureWakeAttempt:((Int,@escaping(Bool)->Void)->Void)?
  var fixtureRestoreVisibility:(()->Void)?
  var fixtureReadinessCheck:((@escaping()->Void)->Void)?

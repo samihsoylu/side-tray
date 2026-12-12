@@ -6,6 +6,15 @@ final class DiscoveryPolicy {
     private var misses: [Int32: String] = [:]
     private var expires: TimeInterval = 0
     private var nextScan: TimeInterval = 0
+    private var pinned = Set<String>()
+
+    // A selected app can add its button long after launch. Recheck order once
+    // on arrival, never on every scan of the same (possibly immovable) icon.
+    @discardableResult
+    func observePinned(_ present: Set<String>) -> Bool {
+        defer { pinned = present }
+        return !present.isSubset(of: pinned)
+    }
 
     func invalidate() {
         misses.removeAll(keepingCapacity: true)

@@ -25,6 +25,7 @@ extension Controller {
   logRecovery(.sleep)
   setupReadiness.cancel()
   workspaceRefresh?.cancel(); lateDiscovery?.cancel(); discovery.invalidate()
+  workspaceLayoutPending=false
   suspended=true; wakeRecovery.cancel(); pendingTrayOpen=false; controlArrangementPending=false
   stopMenuWatch(); dismissTray(); activation.cancel(); ordering.cancel(); restoreVisibility()
  }
@@ -136,8 +137,8 @@ extension Controller {
     let refresh=DispatchWorkItem { [weak self] in
      guard let self,!self.suspended,!self.terminating else { return }
      self.refreshSettingsUI()
-     guard self.canReconcileApps else { return }
-     self.applyVisibility { ok in if ok { self.arrangeControl() } }
+     self.workspaceLayoutPending=true
+     self.discoverLateApps()
     }
     self.workspaceRefresh=refresh
     DispatchQueue.main.asyncAfter(deadline:.now()+0.35,execute:refresh)
@@ -196,20 +197,41 @@ extension Controller {
   !visibilityPipeline.isBusy && !statusMenuOpen && !panel.isVisible
  }
  func discoverLateApps() {
-  guard canReconcileApps,discovery.fallbackDue() else { return }
-    let slots=barSlots()
-    unhiddenApps.formIntersection(slots.map(\.bundle))
-    let exempt=effectiveVisible.union(unhiddenApps)
-    let unexpected=slots.contains { !$0.bundle.hasPrefix("com.apple.") && $0.bundle != Bundle.main.bundleIdentifier && !exempt.contains($0.bundle) }
-    if unexpected {
-     self.rememberMenuApps(slots)
-     self.discoveringApps=true
-     self.applyVisibility { ok in
-      self.discoveringApps=false
-      if ok { self.arrangeControl() }
-      if self.settings?.isVisible == true { self.refreshSettingsUI() }
-     }
-    }
+  guard canReconcileApps else { return }
+  // A launch or exit while the tray is open still needs a preferences pass.
+  // A scan of visible buttons alone cannot find an app hidden by macOS.
+  if workspaceLayoutPending {
+   workspaceLayoutPending=false
+   reconcileLayout()
+  } else if discovery.fallbackDue() {
+   reconcileSlots(barSlots())
+  }
+ }
+ func reconcileSlots(_ slots:[BarSlot]) {
+  let present=Set(slots.map(\.bundle))
+  let latePinned=discovery.observePinned(present.intersection(effectiveVisible))
+  let oldExceptions=unhiddenApps
+  unhiddenApps.formIntersection(present)
+  let exempt=effectiveVisible.union(unhiddenApps)
+  let unexpected=slots.contains { !$0.bundle.hasPrefix("com.apple.") && $0.bundle != Bundle.main.bundleIdentifier && !exempt.contains($0.bundle) }
+  guard unexpected else {
+   if latePinned { arrangeControl() }
+   if oldExceptions != unhiddenApps || latePinned { refreshSettingsUI() }
+   return
+  }
+  rememberMenuApps(slots)
+  reconcileLayout()
+ }
+ private func reconcileLayout() {
+  #if SIDETRAY_UX_FIXTURE
+  if let reconcile=fixtureReconcileLayout { reconcile(); return }
+  #endif
+  discoveringApps=true
+  applyVisibility { ok in
+   self.discoveringApps=false
+   if ok { self.arrangeControl() }
+   if self.settings?.isVisible == true { self.refreshSettingsUI() }
+  }
  }
  func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
   // No backend has run on this OS. Preserve any older journal for a compatible update.
