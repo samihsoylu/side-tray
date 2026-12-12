@@ -5,6 +5,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>SideTray</title>
         <description>SideTray beta updates for macOS.</description>
         <item>
+            <title>0.2.18</title>
+            <pubDate>Sat, 12 Dec 2026 15:34:20 +0100</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>23</sparkle:version>
+            <sparkle:shortVersionString>0.2.18</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/samihsoylu/side-tray/releases/download/v0.2.18/SideTray-0.2.18.dmg" length="3114751" type="application/octet-stream" sparkle:edSignature="OlY2/9KXx/IR7szv9yHzHJ+c3nAraCFWa3tv4madY6eYHb66962qsOqliDGuoCCK+Klo9ky+mJFTK/c3tbxZAg=="></enclosure>
+        <description sparkle:format="plain-text">• Drag icons to reorder the tray. Page in either direction when the row fills up.
+• Keep the rest of the tray working when one app stays visible in the menu bar.
+• Reduce background checks and catch icons that appear late after an app launches.</description><sparkle:maximumSystemVersion>27.999</sparkle:maximumSystemVersion></item>
+        <item>
             <title>0.2.17</title>
             <pubDate>Thu, 03 Dec 2026 21:30:32 +0100</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -81,6 +92,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         </item>
         </channel>
 </rss><!-- sparkle-signatures:
-edSignature: zGENowv1+U9jta0QP46sxK0vhj68Amdf2Pry5dXsmuhxvJDh57Jmhue4605/50t40m466OLjUQjJnAhPsXtoDQ==
-length: 6469
+edSignature: Pm18bEsnOfpNhmpX5Y5h+zWwnaABjInd1Xtlqf/8ZIU0SE6luZo6s/1O/UA3t9STA2somTnqmp0nQ9QwQfVeCw==
+length: 7513
 -->
