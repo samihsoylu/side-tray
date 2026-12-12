@@ -22,16 +22,24 @@ final class TrayPanel: NSPanel {
  override func cancelOperation(_ sender: Any?) { orderOut(nil) }
  func handleKey(_ event:NSEvent) -> Bool {
   guard !keyboardItems.isEmpty else { return false }
-  let current=keyboardItems.firstIndex { firstResponder === $0 }
+  // Paging and trackpad scrolling can leave the first responder offscreen.
+  // Never send an action to an icon the user cannot see.
+  func visible(_ button:NSButton) -> Bool { button.visibleRect.contains(button.bounds) }
+  let current=keyboardItems.firstIndex { firstResponder === $0 && visible($0) }
   if [123,124,48,115,119].contains(event.keyCode) {
    let backwards=event.keyCode == 123 || (event.keyCode == 48 && event.modifierFlags.contains(.shift))
    let next:Int
    if event.keyCode == 115 { next=0 } else if event.keyCode == 119 { next=keyboardItems.count-1 }
-   else { next=current.map { ($0+(backwards ? -1 : 1)+keyboardItems.count)%keyboardItems.count } ?? (backwards ? keyboardItems.count-1 : 0) }
+   else if let current { next=(current+(backwards ? -1 : 1)+keyboardItems.count)%keyboardItems.count }
+   else {
+    guard let edge=backwards ? keyboardItems.lastIndex(where:visible) : keyboardItems.firstIndex(where:visible) else { return true }
+    next=edge
+   }
    let button=keyboardItems[next]; button.scrollToVisible(button.bounds); makeFirstResponder(button); return true
   }
   if event.keyCode == 36 || event.keyCode == 49 {
-   keyboardItems[current ?? 0].performClick(nil); return true
+   guard let index=current ?? keyboardItems.firstIndex(where:visible) else { return true }
+   keyboardItems[index].performClick(nil); return true
   }
   if event.keyCode == 109 && event.modifierFlags.contains(.shift),let current,let menu=keyboardItems[current].menu {
    menu.popUp(positioning:nil,at:NSPoint(x:0,y:keyboardItems[current].bounds.height),in:keyboardItems[current]); return true
