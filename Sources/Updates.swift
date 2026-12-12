@@ -92,7 +92,7 @@ final class Updates:NSObject,SPUUpdaterDelegate,URLSessionDownloadDelegate {
    let metadataSize=try FileManager.default.attributesOfItem(atPath:manifest.path)[.size] as? NSNumber
    guard (metadataSize?.intValue ?? 0) < 16384 else { throw UpdateFailure.invalidRelease }
    let saved=try JSONDecoder().decode(UpdateCandidate.self,from:Data(contentsOf:manifest))
-   let restored=try UpdateCandidate(build:saved.build,version:saved.version,url:saved.url,length:saved.length,signature:saved.signature.base64EncodedString(),repository:Self.repository)
+   let restored=try UpdateCandidate(build:saved.build,version:saved.version,url:saved.url,length:saved.length,signature:saved.signature.base64EncodedString(),repository:Self.repository,summary:saved.summary)
    let archive=cacheDirectory.appendingPathComponent(restored.cacheFilename)
    let current=Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "0"
    let size=try FileManager.default.attributesOfItem(atPath:archive.path)[.size] as? NSNumber
@@ -154,7 +154,7 @@ final class Updates:NSObject,SPUUpdaterDelegate,URLSessionDownloadDelegate {
   guard !item.isInformationOnlyUpdate,let url=item.fileURL,
         let enclosure=item.propertiesDictionary["enclosure"] as? [String:Any],
         let signature=enclosure["sparkle:edSignature"] as? String else { throw UpdateFailure.invalidRelease }
-  return try UpdateCandidate(build:item.versionString,version:item.displayVersionString,url:url,length:item.contentLength,signature:signature,repository:Self.repository)
+  return try UpdateCandidate(build:item.versionString,version:item.displayVersionString,url:url,length:item.contentLength,signature:signature,repository:Self.repository,summary:item.itemDescriptionFormat == "plain-text" ? item.itemDescription : nil)
  }
  func updater(_ updater:SPUUpdater,didFinishUpdateCycleFor updateCheck:SPUUpdateCheck,error:Error?) {
   if installing {

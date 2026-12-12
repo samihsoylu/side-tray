@@ -22,7 +22,7 @@ python3 scripts/test-release-signing.py
 sh scripts/test.sh
 sh scripts/build-ux-fixture.sh
 build/SideTrayUXFixture.app/Contents/MacOS/SideTrayUXFixture --self-test
-sh scripts/prepare-update.sh build/staging/SideTray.app
+sh scripts/prepare-update.sh build/staging/SideTray.app "$release_notes"
 release_version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' build/staging/SideTray.app/Contents/Info.plist)
 release_dir="build/releases/v$release_version"
 release_asset="SideTray-$release_version.dmg"

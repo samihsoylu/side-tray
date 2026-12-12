@@ -62,6 +62,7 @@ try:
         responses[:] = [original, conflict, conflict]
         result = subprocess.run([str(app/'Contents/MacOS/UpdateFixture'), '--install-when-ready', '--quit-on-conflict'], capture_output=True, text=True, timeout=45)
         assert result.returncode == 0, result.stdout + result.stderr
+        assert 'SUMMARY: • Test tray improvements\n• Test recovery' in result.stdout, result.stdout
         assert 'Checking again' in result.stdout and 'Your download is ready; try installing again later.' in result.stdout, result.stdout
         assert 'up to date' not in result.stdout.lower(), result.stdout
         check_requests()

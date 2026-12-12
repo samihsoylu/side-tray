@@ -22,6 +22,19 @@ def feed(path, build, minimum, maximum):
 
 
 class CompatibilityTests(unittest.TestCase):
+    def test_embedded_notes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            new = Path(directory)/'new.xml'
+            feed(new, '23', '26', '27')
+            policy = json.loads(Path('Compatibility.json').read_text())
+            with self.assertRaises(ValueError):
+                merge.merge(new, None, '0.23', policy, 'no bullets')
+            notes = '# Release\n- A & B\n* <Safe>\n- ' + 'x'*150 + '\n- more'
+            merge.merge(new, None, '0.23', policy, notes)
+            summary = ET.parse(new).find('./channel/item/description')
+            self.assertEqual(summary.attrib[T+'format'], 'plain-text')
+            self.assertEqual(summary.text.splitlines(), ['• A & B', '• <Safe>', '• ' + 'x'*99 + '…'])
+
     def test_policy(self):
         policy = json.loads(Path('Compatibility.json').read_text())
         self.assertEqual(policy['validatedMenuMajors'], [27])

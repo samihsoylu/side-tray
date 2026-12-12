@@ -14,7 +14,7 @@ TAG = '{' + NS + '}'
 ET.register_namespace('sparkle', NS)
 
 
-def merge(generated, previous, version, policy):
+def merge(generated, previous, version, policy, notes=None):
     tree = ET.parse(generated)
     channel = tree.find('./channel')
     candidates = [item for item in channel.findall('item')
@@ -22,6 +22,16 @@ def merge(generated, previous, version, policy):
     if len(candidates) != 1:
         raise ValueError('Expected exactly one new release')
     new = candidates[0]
+    if notes is not None:
+        bullets = [line.strip()[2:].strip() for line in notes.splitlines()
+                   if line.strip().startswith(('- ', '* '))]
+        if not bullets:
+            raise ValueError('Provide release notes as Markdown bullets')
+        for existing in new.findall('description'):
+            new.remove(existing)
+        description = ET.SubElement(new, 'description', {TAG + 'format': 'plain-text'})
+        description.text = '\n'.join('• ' + (text if len(text) <= 100 else text[:99].rstrip() + '…')
+                                     for text in bullets[:3])
     build = new.findtext(TAG + 'version')
     if not build or not build.isdigit():
         raise ValueError('Invalid release build')
@@ -55,4 +65,5 @@ def merge(generated, previous, version, policy):
 
 
 if __name__ == '__main__':
-    merge(sys.argv[1], sys.argv[2], sys.argv[3], json.loads(Path('Compatibility.json').read_text()))
+    notes = Path(sys.argv[4]).read_text() if len(sys.argv) > 4 and sys.argv[4] else None
+    merge(sys.argv[1], sys.argv[2], sys.argv[3], json.loads(Path('Compatibility.json').read_text()), notes)

@@ -3,13 +3,14 @@ import CryptoKit
 
 // A downloaded archive is inert until an explicit Install and Relaunch action.
 struct UpdateCandidate:Equatable,Codable {
+ let summary:String?
  let build:String
  let version:String
  let url:URL
  let length:UInt64
  let signature:Data
  static let maximumBytes:UInt64 = 100 * 1024 * 1024
- init(build:String,version:String,url:URL,length:UInt64,signature:String,repository:String) throws {
+ init(build:String,version:String,url:URL,length:UInt64,signature:String,repository:String,summary:String?=nil) throws {
   let trustedURL:Bool
   #if SIDETRAY_UPDATE_FIXTURE
   trustedURL=url.scheme == "http" && url.host == "127.0.0.1" && url.port == 18743
@@ -22,6 +23,8 @@ struct UpdateCandidate:Equatable,Codable {
         ["zip","dmg"].contains(url.pathExtension),
         length > 0, length <= Self.maximumBytes,
         let decoded=Data(base64Encoded:signature), decoded.count == 64 else { throw UpdateFailure.invalidRelease }
+  let bullets=summary?.split(whereSeparator:{ $0.isNewline }).prefix(3).map { String($0.prefix(102)) } ?? []
+  self.summary=bullets.isEmpty ? nil : bullets.joined(separator:"\n")
   self.build=build; self.version=version; self.url=url; self.length=length; self.signature=decoded
  }
  var cacheFilename:String { "update."+url.pathExtension }

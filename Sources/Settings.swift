@@ -83,6 +83,7 @@ final class SettingsUI:NSObject {
  private let login=NSButton(checkboxWithTitle:"Launch at login",target:nil,action:nil)
  private let loginHelp=label("")
  private let updateStatus=label("")
+ private let updateSummary=label("")
  private let updateCheck=NSButton(title:"Check for Updates…",target:nil,action:nil)
  private let updateInstall=NSButton(title:"Install and Relaunch",target:nil,action:nil)
  private let updateCancel=NSButton(title:"Cancel Download",target:nil,action:nil)
@@ -153,7 +154,9 @@ final class SettingsUI:NSObject {
   updateInstall.target=self; updateInstall.action=#selector(installUpdate)
   updateCancel.target=self; updateCancel.action=#selector(cancelUpdate)
   updateAutomatic.target=self; updateAutomatic.action=#selector(changeAutomaticUpdates)
-  page("general",column([label("Keyboard Shortcut",heading:true),stack([NSTextField(labelWithString:"Open SideTray"),spacer(),recorder,clear],horizontal:true),shortcutHelp,NSBox.separator(),login,loginHelp,NSBox.separator(),label("Updates",heading:true),updateAutomatic,updateStatus,stack([spacer(),updateCancel,updateCheck,updateInstall],horizontal:true)]))
+  updateSummary.maximumNumberOfLines=6
+  updateSummary.lineBreakMode = .byTruncatingTail
+  page("general",column([label("Keyboard Shortcut",heading:true),stack([NSTextField(labelWithString:"Open SideTray"),spacer(),recorder,clear],horizontal:true),shortcutHelp,NSBox.separator(),login,loginHelp,NSBox.separator(),label("Updates",heading:true),updateAutomatic,updateStatus,updateSummary,stack([spacer(),updateCancel,updateCheck,updateInstall],horizontal:true)]))
 
   controlOpen.target=owner; controlOpen.action=#selector(Controller.openPermissions)
   revealApp.target=owner; revealApp.action=#selector(Controller.showPermissionApp)
@@ -211,6 +214,9 @@ final class SettingsUI:NSObject {
  func updateUpdates() {
   let updater=owner.updates
   updateStatus.stringValue=updater.message
+  updateSummary.stringValue=updater.candidate?.summary ?? ""
+  updateSummary.isHidden=updateSummary.stringValue.isEmpty
+  updateSummary.toolTip=updater.candidate?.summary
   updateAutomatic.state=updater.automatic ? .on : .off
   updateCheck.isHidden=updater.candidate != nil || updater.installing
   updateCheck.isEnabled = !updater.busy
