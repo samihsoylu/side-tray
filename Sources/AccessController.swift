@@ -159,6 +159,7 @@ extension Controller {
   visibilityMessage="Menu bar recovery was interrupted. Choose Retry to restore your saved layout."
  }
  @objc func recheckPermissions() {
+  awaitingMenuReturn=false
   logRecovery(.manualRetry)
   unhiddenApps.removeAll()
   wakeRecovery.cancel()

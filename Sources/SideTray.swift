@@ -53,6 +53,9 @@ final class Controller: NSObject, NSApplicationDelegate {
  var unhiddenApps=Set<String>()
  var effectiveVisible:Set<String> { placement.visible.union(sharedVisible) }
  var wakeRecovery=WakeRecovery()
+ var awaitingMenuReturn=false
+ var nextReturnProbe:TimeInterval=0
+ var returnMisses=0
  var setupReadiness=WakeRecovery(delays:[0.3,2,5])
  var setupPermissionsWereReady=false
  var terminating=false
@@ -114,6 +117,7 @@ final class Controller: NSObject, NSApplicationDelegate {
   return recoveryWatcher?.isRunning == true
  }
  #if SIDETRAY_UX_FIXTURE
+ var fixtureMenuPresent:Bool?
  var fixtureRecoveryEvent:((RecoveryDiagnostics.Event)->Void)?
  #endif
  private lazy var recoveryLog=RecoveryDiagnostics(directory:MenuSwitches.supportDirectory.appendingPathComponent("Diagnostics"))

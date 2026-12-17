@@ -60,9 +60,10 @@ extension Controller {
     do {
      let plan=try self.menuSwitches.applyVisible(visible,known:known,aliases:aliases)
      DispatchQueue.main.async {
-      self.verifyMenuBarUpdate(plan:plan,wakeToken:wakeToken) { ok in
+      self.verifyMenuBarUpdate(plan:plan,wakeToken:wakeToken) { result in
        if let token=wakeToken,!self.wakeRecovery.accepts(token) { completion(false); return }
-       if !ok { self.pauseAfterVisibilityFailure() }
+       let ok=result == .verified
+       if !ok { self.pauseAfterVisibilityFailure(missingButton:result == .missingButton && wakeToken == nil) }
        completion(ok)
       }
      }
@@ -89,15 +90,16 @@ extension Controller {
   }
   if !started { visibilityMessage="This macOS version does not support hiding."; STRestoreVisibility(); completion(false) }
  }
- func verifyMenuBarUpdate(plan:MenuLayoutPlan,wakeToken:Int?=nil,completion:@escaping(Bool)->Void) {
+ enum Verification { case verified, missingButton, failed }
+ func verifyMenuBarUpdate(plan:MenuLayoutPlan,wakeToken:Int?=nil,completion:@escaping(Verification)->Void) {
   let own=Bundle.main.bundleIdentifier ?? "io.sidetray.prototype"
   // The actual menu action waits for its own live button. A saved preference
   // cannot make another running app provide a status item on demand.
   var deadline=Date().addingTimeInterval(2)
   var refreshed=false
   func poll() {
-   if let token=wakeToken,!self.wakeRecovery.accepts(token) { completion(false); return }
-   guard !self.suspended,AXIsProcessTrusted() else { completion(false); return }
+   if let token=wakeToken,!self.wakeRecovery.accepts(token) { completion(.failed); return }
+   guard !self.suspended,AXIsProcessTrusted() else { completion(.failed); return }
    let slots=barSlots(); let present=Set(slots.map(\.bundle))
    let result=plan.verify(present:present,own:own)
    let settled=Date() >= deadline
@@ -110,7 +112,7 @@ extension Controller {
     self.unhiddenApps=result.unhidden
     self.logRecovery(result.isLocal ? .partialLayout : .visibilityVerified,token:wakeToken ?? 0,
                      metrics:[.slots:slots.count,.unexpectedVisible:result.unhidden.count])
-    completion(true); return
+    completion(.verified); return
    }
    if !settled { DispatchQueue.main.asyncAfter(deadline:.now()+0.15,execute:poll); return }
    // Only wider failures can warrant a bounded refresh. Missing app icons
@@ -123,20 +125,21 @@ extension Controller {
       let agent=NSRunningApplication.runningApplications(withBundleIdentifier:"com.apple.MenuBarAgent").first,
       agent.bundleURL?.path == "/System/Library/CoreServices/MenuBarAgent.app",agent.processIdentifier>1 {
     refreshed=true; self.lastMenuBarRefresh=Date()
-    guard kill(agent.processIdentifier,SIGTERM) == 0 else { completion(false); return }
+    guard kill(agent.processIdentifier,SIGTERM) == 0 else { completion(.failed); return }
     self.visibilityMessage="Refreshing the menu bar…"
     deadline=Date().addingTimeInterval(3)
     DispatchQueue.main.asyncAfter(deadline:.now()+0.2,execute:poll)
-   } else { completion(false) }
+   } else { completion(present.contains(own) ? .failed : .missingButton) }
   }
   poll()
  }
- func pauseAfterVisibilityFailure() {
+ func pauseAfterVisibilityFailure(missingButton:Bool=false) {
   // Sleep and permission loss are handled by their own automatic recovery.
   guard !suspended,controlAccessGranted else { restoreVisibility(); return }
   logRecovery(.paused)
   visibilityPaused=true // Set before restoration or queued transactions can run.
   restoreVisibility()
+  if missingButton { waitForMenuReturn() }
   visibilityMessage="SideTray paused after the menu bar did not update. Original icon settings are being restored. Choose Retry to try again."
   refreshSettingsUI()
  }

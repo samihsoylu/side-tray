@@ -238,6 +238,42 @@ final class UXFixture:NSObject {
   owner.fixtureMouseDown=false; owner.fixtureWakeAttempt={ _,done in done(true) }
   wakeTasks.removeFirst()()
   try check(owner.wakeRecovery.state == .succeeded && recoveryEvents.contains(.wakeSucceeded),"Recovery succeeds after the user closes the menu")
+  // Test session return without invoking real AX, permission checks or writes.
+  owner.fixtureExternalMenuOpen=false; owner.fixtureMenuPresent=false
+  owner.wakeRecovery=WakeRecovery(schedule:{ _,work in wakeTasks.append(work) })
+  owner.fixtureWakeAttempt=nil
+  owner.handleSleep(); owner.handleWake()
+  for _ in 0..<30 { wakeTasks.removeFirst()() }
+  try check(owner.awaitingMenuReturn && owner.wakeRecovery.attempts == 0 && wakeTasks.isEmpty,"No layout was attempted while the status item was missing")
+  var returns=0
+  owner.fixtureWakeAttempt={ _,done in returns += 1; done(true) }
+  for n in 0..<15 { owner.checkMenuReturn(now:Double(n)) }
+  try check(owner.returnMisses == 4 && wakeTasks.isEmpty,"Read-only probes back off")
+  owner.fixtureMenuPresent=true; owner.fixtureMouseDown=true
+  owner.checkMenuReturn(force:true)
+  owner.fixtureMouseDown=false; owner.fixtureExternalMenuOpen=true; owner.checkMenuReturn(force:true)
+  owner.fixtureExternalMenuOpen=false; owner.fixtureControlAccess=false; owner.checkMenuReturn(force:true)
+  owner.fixtureControlAccess=true; owner.recoveryBlocked=true; owner.checkMenuReturn(force:true)
+  owner.recoveryBlocked=false; owner.checkMenuReturn(now:16)
+  try check(wakeTasks.isEmpty,"No retries during interaction, blocked access or cooldown")
+  for _ in 0..<5 { owner.checkMenuReturn(force:true) }
+  try check(wakeTasks.count == 1 && owner.wakeRecovery.isActive)
+  wakeTasks.removeFirst()()
+  try check(returns == 1 && owner.canManageVisibility && !owner.awaitingMenuReturn)
+  owner.pauseAfterVisibilityFailure(missingButton:true)
+  owner.fixtureWakeAttempt={ _,done in returns += 1; done(false) }
+  owner.checkMenuReturn()
+  wakeTasks.removeFirst()()
+  for _ in 0..<20 { owner.checkMenuReturn(force:true) }
+  try check(returns == 2 && owner.visibilityPaused && wakeTasks.isEmpty,"Failed automatic return must stop after one layout attempt")
+  owner.pauseAfterVisibilityFailure(missingButton:true)
+  owner.checkMenuReturn(); owner.handleSleep(); wakeTasks.removeFirst()()
+  try check(returns == 2 && !owner.wakeRecovery.isActive && !owner.awaitingMenuReturn,"Sleep cancelled the pending retry")
+  owner.suspended=false; owner.pauseAfterVisibilityFailure(missingButton:true)
+  owner.recheckPermissions(); owner.checkMenuReturn(force:true)
+  try check(wakeTasks.isEmpty && !owner.awaitingMenuReturn,"Manual recovery supersedes automatic return")
+  owner.fixtureMenuPresent=nil; owner.fixtureExternalMenuOpen=nil
+  print("PASS: delayed menu return, coalescing, interaction guards, single retry, backoff and cancellation")
   owner.fixtureRecoveryEvent=nil
   owner.fixtureWakeAttempt=nil; owner.fixtureRestoreVisibility=nil
   owner.wakeRecovery=WakeRecovery(); owner.visibilityPaused=false; owner.suspended=false; owner.menuDataReadable=false
