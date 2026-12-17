@@ -39,7 +39,7 @@ extension Controller {
 
  // A missing AX status item can outlast the wake budget, or happen while
  // the screen is locked without a machine sleep. Wait read-only until it
- // reappears. Never arm this from an unsuccessful return attempt.
+ // reappears. A readiness check is not a layout attempt.
  func waitForMenuReturn() {
   awaitingMenuReturn=true
   nextReturnProbe=0; returnMisses=0
@@ -85,7 +85,9 @@ extension Controller {
     self.visibilityPaused=false; self.updatePermissionRecovery()
    } else {
     self.visibilityPaused=true
-    if !afterReturn && self.wakeRecovery.readinessExpired && self.wakeRecovery.attempts == 0 && self.accessReady {
+    // A briefly visible button can disappear again during confirmation.
+    // Preserve the one attempt only while no layout has been submitted.
+    if self.wakeRecovery.readinessExpired && self.wakeRecovery.attempts == 0 && self.accessReady {
      self.waitForMenuReturn()
     }
     if self.accessReady { self.visibilityMessage="" }
