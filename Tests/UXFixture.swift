@@ -165,6 +165,33 @@ final class UXFixture:NSObject {
   owner.showSettings(destination:"general")
   try renderPreview(owner.settings!.contentView!,name:"general")
   try check(visibleButtons().contains("Check for Updates…"))
+  let originalAuto=UserDefaults.standard.object(forKey:"SideTrayAutomaticUpdateChecks")
+  owner.updates.automatic=true; owner.refreshSettingsUI()
+  try clickButton("Download updates automatically")
+  try check(!owner.updates.automatic && visibleText().contains("manually"))
+  try clickButton("Download updates automatically")
+  try check(owner.updates.automatic)
+  if let originalAuto { UserDefaults.standard.set(originalAuto,forKey:"SideTrayAutomaticUpdateChecks") }
+  else { UserDefaults.standard.removeObject(forKey:"SideTrayAutomaticUpdateChecks") }
+  let menu=owner.commandMenu()
+  try check(menu.item(withTitle:"Install and Relaunch") == nil)
+  var installs=[UpdateCandidate]()
+  owner.fixtureInstall={ installs.append($0) }
+  let candidate=try UpdateCandidate(build:"24",version:"0.2.19",url:URL(string:"https://github.com/samihsoylu/side-tray/releases/download/test/sample.dmg")!,length:20,signature:Data(repeating:1,count:64).base64EncodedString(),repository:Updates.repository,summary:"• Restore the layout after login.\n• Keep menu bar settings together.")
+  owner.updates.fixtureUpdate(candidate); owner.menuNeedsUpdate(menu)
+  try check(installs.isEmpty && menu.item(withTitle:"Update Details…") != nil)
+  guard let install=menu.item(withTitle:"Install and Relaunch") else { throw FixtureFailure(message:"Missing quick update") }
+  try check(install.keyEquivalent.isEmpty && owner.updateToolTip.contains("right-click"))
+  owner.checkUpdates()
+  try check(installs.isEmpty && visibleButtons().contains("Install and Relaunch"))
+  menu.performActionForItem(at:menu.index(of:install))
+  try check(installs == [candidate])
+  owner.updates.fixtureUpdate(nil)
+  owner.installFromMenu(install)
+  owner.menuNeedsUpdate(menu); owner.refreshSettingsUI()
+  try check(installs.count == 1 && menu.item(withTitle:"Install and Relaunch") == nil)
+  owner.fixtureInstall=nil
+  print("PASS: optional automatic downloads, quiet update details, explicit menu install and stale item guard")
   owner.settingsUI!.recorder.performClick(nil)
   try check(owner.settingsUI!.recorder.recording)
   owner.showSettings(destination:"apps")

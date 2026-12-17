@@ -47,6 +47,12 @@ If SideTray cannot restore icons, choose **Keep SideTray Open**, follow the mess
 
 During an update, a failed restoration cancels quitting; the updater must wait until recovery succeeds. It does not offer to bypass recovery.
 
+## Installing updates
+
+By default SideTray checks daily, including after wake if a check is overdue. It downloads and verifies the update in the background. Right-click **•••** and choose **Install and Relaunch** or open **Update Details…** to read the changes first. You can also install from **Settings → General**.
+
+SideTray waits for your click. Quitting normally leaves the update ready for later. Turn off **Download updates automatically** in General for manual checks.
+
 ## Update Ready opens Permissions instead
 
 Versions 0.2.3 and 0.2.4 can redirect the update page while access is missing. Version 0.2.5 fixes this. To get past the older version, either restore its permissions once and use the updater, or quit SideTray normally and drag SideTray from the current release DMG to Applications, choosing Replace. Keep your saved settings and recovery files.

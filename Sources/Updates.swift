@@ -33,7 +33,8 @@ final class Updates:NSObject,SPUUpdaterDelegate,URLSessionDownloadDelegate {
  static let publicKey="r7UuuKkGu2L7nTKNXnACxbidTszFTK5hkGmAygh0tS0="
  #endif
  var changed:(()->Void)?
- private(set) var message="Updates are checked daily. Installation always waits for you."
+ static let idleMessage="Updates are checked daily. Installation always waits for you."
+ private(set) var message=Updates.idleMessage
  private(set) var busy=false
  private(set) var installing=false
  private(set) var candidate:UpdateCandidate?
@@ -52,7 +53,11 @@ final class Updates:NSObject,SPUUpdaterDelegate,URLSessionDownloadDelegate {
  }
  var automatic:Bool {
   get { UserDefaults.standard.object(forKey:"SideTrayAutomaticUpdateChecks") as? Bool ?? true }
-  set { UserDefaults.standard.set(newValue,forKey:"SideTrayAutomaticUpdateChecks"); changed?() }
+  set {
+   UserDefaults.standard.set(newValue,forKey:"SideTrayAutomaticUpdateChecks")
+   changed?()
+   if newValue { scheduledCheck() }
+  }
  }
  func start() {
   #if !SIDETRAY_UPDATE_FIXTURE
@@ -66,9 +71,10 @@ final class Updates:NSObject,SPUUpdaterDelegate,URLSessionDownloadDelegate {
   timer=Timer.scheduledTimer(withTimeInterval:3600,repeats:true) { [weak self] _ in self?.scheduledCheck() }
   scheduledCheck()
  }
- private func scheduledCheck() {
+ func scheduledCheck() {
   let last=UserDefaults.standard.object(forKey:"SideTrayLastUpdateAttempt") as? Date ?? .distantPast
-  if automatic && Date().timeIntervalSince(last) >= 86400 { check() }
+  let elapsed=Date().timeIntervalSince(last)
+  if automatic && (elapsed >= 86400 || elapsed < 0) { check() }
  }
  func check() {
   guard !busy,!installing,candidate == nil,let updater else { return }
@@ -104,6 +110,9 @@ final class Updates:NSObject,SPUUpdaterDelegate,URLSessionDownloadDelegate {
    try? FileManager.default.removeItem(at:cacheDirectory)
   }
  }
+ #if SIDETRAY_UX_FIXTURE
+ func fixtureUpdate(_ value:UpdateCandidate?) { candidate=value; changed?() }
+ #endif
  func install() {
   guard !busy,!installing,let candidate,let archive=cachedArchive,let updater else { return }
   guard supportedInstallation else { fail(UpdateFailure.unsupported); return }

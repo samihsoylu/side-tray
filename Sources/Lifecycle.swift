@@ -33,6 +33,7 @@ extension Controller {
  func handleWake() {
   guard suspended else { logRecovery(.wakeIgnored); return } // Duplicate wake notifications do not reset the budget.
   suspended=false
+  if !terminating { updates.scheduledCheck() }
   guard menuManagementSupported,!terminating,!setupPending,isInstalled else { return }
   beginLayoutRecovery(afterReturn:false)
  }
