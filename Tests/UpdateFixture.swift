@@ -38,12 +38,28 @@ final class UpdateFixture:NSObject,NSApplicationDelegate {
     NSApp.terminate(nil)
    }
    if CommandLine.arguments.contains("--quit-when-ready"),self.updates.candidate != nil { NSApp.terminate(nil) }
-   if CommandLine.arguments.contains("--quit-on-result"),!self.updates.busy,self.updates.message != "Updates are checked daily. Installation always waits for you." { NSApp.terminate(nil) }
+   if CommandLine.arguments.contains("--quit-on-result"),!self.updates.busy,self.updates.message != Updates.idleMessage { NSApp.terminate(nil) }
   }
-  updates.automatic=false; updates.start()
+  let automatic=CommandLine.arguments.contains("--automatic")
+  let recent=CommandLine.arguments.contains("--recent")
+  UserDefaults.standard.set(recent ? Date() : Date.distantPast,forKey:"SideTrayLastUpdateAttempt")
+  updates.automatic=automatic; updates.start()
+  if CommandLine.arguments.contains("--wake-test") {
+   precondition(!updates.busy && updates.candidate == nil)
+   updates.scheduledCheck()
+   precondition(!updates.busy)
+   UserDefaults.standard.set(Date.distantPast,forKey:"SideTrayLastUpdateAttempt")
+   updates.scheduledCheck()
+   if !automatic {
+    precondition(!updates.busy && updates.candidate == nil)
+    print("AUTOMATIC OFF"); fflush(stdout); NSApp.terminate(nil); return
+   }
+   precondition(updates.busy)
+   print("OVERDUE WAKE CHECK"); fflush(stdout)
+  }
   window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true)
   print("FIXTURE_BUILD: \(version)"); fflush(stdout)
-  if version == "1" { updates.check() }
+  if version == "1" && !automatic { updates.check() }
  }
  @objc func checkUpdate() { updates.check() }
  @objc func installUpdate() { updates.install() }

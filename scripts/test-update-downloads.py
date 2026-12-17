@@ -10,14 +10,17 @@ binary=app/'Contents/MacOS/UpdateFixture'
 feed=root/'release/appcast.xml'
 archive=root/'release'/Path(urlsplit(ET.parse(feed).find('./channel/item/enclosure').attrib['url']).path).name
 original_archive=archive.read_bytes(); original_feed=feed.read_bytes()
-def run(expected, clear=True):
+def run(expected, clear=True, flags=()):
  if clear: shutil.rmtree(Path.home()/"Library/Caches/io.sidetray.test.updater/Updates",ignore_errors=True)
- result=subprocess.run([str(binary),'--quit-on-result'],capture_output=True,text=True,timeout=30)
+ result=subprocess.run([str(binary),'--quit-on-result',*flags],capture_output=True,text=True,timeout=30)
  assert result.returncode==0, result.stderr
  assert expected in result.stdout, result.stdout+'\n'+result.stderr
  assert plistlib.loads((app/'Contents/Info.plist').read_bytes())['CFBundleVersion']=='1'
  print('PASS:', expected)
 try:
+ run('AUTOMATIC OFF',flags=('--wake-test',))
+ run('downloaded and ready',flags=('--automatic',))
+ run('downloaded and ready',flags=('--automatic','--recent','--wake-test'))
  run('downloaded and ready')
  run('downloaded and ready',clear=False)
  corrupt=bytearray(original_archive); corrupt[len(corrupt)//2]^=1; archive.write_bytes(corrupt)

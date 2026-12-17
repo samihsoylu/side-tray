@@ -127,6 +127,7 @@ final class Controller: NSObject, NSApplicationDelegate {
   return recoveryWatcher?.isRunning == true
  }
  #if SIDETRAY_UX_FIXTURE
+ var fixtureInstall:((UpdateCandidate)->Void)?
  var fixtureMenuPresent:Bool?
  var fixtureRecoveryEvent:((RecoveryDiagnostics.Event)->Void)?
  #endif
@@ -154,7 +155,7 @@ final class Controller: NSObject, NSApplicationDelegate {
   updates.changed={ [weak self] in
    guard let self else { return }
    self.settingsUI?.updateUpdates()
-   self.status?.button?.toolTip=self.updates.candidate == nil ? "SideTray — click to open, right-click for options" : "SideTray — update ready in Settings"
+   self.status?.button?.toolTip=self.updateToolTip
   }
   #if !SIDETRAY_FIRST_RUN_TEST
   updates.start()
@@ -181,7 +182,7 @@ final class Controller: NSObject, NSApplicationDelegate {
   status.button?.imagePosition = .imageOnly
   status.button?.imageScaling = .scaleNone
   status.button?.setAccessibilityLabel("SideTray")
-  status.button?.toolTip="SideTray — click to open, right-click for options"
+  status.button?.toolTip=updateToolTip
   status.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
   status.button?.target=self; status.button?.action=#selector(statusClicked)
   panel=TrayPanel(contentRect:.zero,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
@@ -244,13 +245,23 @@ final class Controller: NSObject, NSApplicationDelegate {
   settingsUI?.updateShortcut()
  }
  @objc func checkUpdates() { showSettings(destination:"general"); updates.check() }
+ var updateToolTip:String {
+  if updates.installing { return "SideTray — installing update" }
+  return updates.candidate == nil ? "SideTray — click to open, right-click for options" : "SideTray — update ready, right-click to install"
+ }
+ @objc func installFromMenu(_ sender:NSMenuItem) {
+  guard let approved=sender.representedObject as? UpdateCandidate,
+        updates.candidate == approved,!updates.busy,!updates.installing else { return }
+  #if SIDETRAY_UX_FIXTURE
+  fixtureInstall?(approved)
+  #else
+  updates.install()
+  #endif
+ }
  func commandMenu() -> NSMenu {
   let menu=NSMenu()
-  for (title,action,key) in [("Settings…",#selector(openSettingsAction),","),(updates.candidate == nil ? "Check for Updates…" : "Update Ready…",#selector(checkUpdates),""),("About SideTray",#selector(openAbout),"")] {
-   let item=NSMenuItem(title:title,action:action,keyEquivalent:key); item.target=self; menu.addItem(item)
-  }
-  menu.addItem(.separator())
-  menu.addItem(withTitle:"Quit SideTray",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target=NSApp
+  menu.delegate=self
+  menuNeedsUpdate(menu)
   return menu
  }
  func installAppMenu() {
@@ -269,6 +280,28 @@ final class Controller: NSObject, NSApplicationDelegate {
   refreshSettingsUI()
  }
 }
+extension Controller:NSMenuDelegate {
+ // The app menu persists across downloads. Refresh it on opening, just
+ // like the menu created by a right-click on the status item.
+ func menuNeedsUpdate(_ menu:NSMenu) {
+  menu.removeAllItems()
+  menu.addItem(withTitle:"Settings…",action:#selector(openSettingsAction),keyEquivalent:",").target=self
+  if let candidate=updates.candidate {
+   menu.addItem(withTitle:"Update Details…",action:#selector(checkUpdates),keyEquivalent:"").target=self
+   if !updates.busy && !updates.installing {
+    let install=menu.addItem(withTitle:"Install and Relaunch",action:#selector(installFromMenu(_:)),keyEquivalent:"")
+    install.target=self
+    install.representedObject=candidate
+   }
+  } else {
+   menu.addItem(withTitle:"Check for Updates…",action:#selector(checkUpdates),keyEquivalent:"").target=self
+  }
+  menu.addItem(withTitle:"About SideTray",action:#selector(openAbout),keyEquivalent:"").target=self
+  menu.addItem(.separator())
+  menu.addItem(withTitle:"Quit SideTray",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target=NSApp
+ }
+}
+
 #if !SIDETRAY_UX_FIXTURE
 @main struct SideTrayApp {
  static func main() {

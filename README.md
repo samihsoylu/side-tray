@@ -32,7 +32,7 @@ SideTray needs **Device Control and Data Access** to open app menus, and **Full 
 
 ## Updates and beta notes
 
-SideTray checks GitHub daily and downloads verified updates. Click **Install and Relaunch** in **Settings → General** when you’re ready. Automatic checks are optional.
+SideTray checks GitHub daily and downloads updates in the background. Right-click **•••** and choose **Install and Relaunch** when you’re ready. You can turn off automatic downloads in **Settings → General**.
 
 Versions before 0.2.6 need one manual DMG installation; later versions update through the app.
 

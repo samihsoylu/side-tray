@@ -91,7 +91,7 @@ final class SettingsUI:NSObject {
  private let updateCheck=NSButton(title:"Check for Updates…",target:nil,action:nil)
  private let updateInstall=NSButton(title:"Install and Relaunch",target:nil,action:nil)
  private let updateCancel=NSButton(title:"Cancel Download",target:nil,action:nil)
- private let updateAutomatic=NSButton(checkboxWithTitle:"Automatically check and download updates",target:nil,action:nil)
+ private let updateAutomatic=NSButton(checkboxWithTitle:"Download updates automatically",target:nil,action:nil)
  private let setupTitle=label("",heading:true)
  private let setupDescription=label("")
  private let controlHelp=label("")
@@ -239,10 +239,12 @@ final class SettingsUI:NSObject {
  @objc private func checkUpdates() { owner.updates.check() }
  @objc private func installUpdate() { owner.updates.install() }
  @objc private func cancelUpdate() { owner.updates.cancelDownload() }
- @objc private func changeAutomaticUpdates() { owner.updates.automatic=updateAutomatic.state == .on }
+ @objc private func changeAutomaticUpdates() { owner.updates.automatic=updateAutomatic.state == .on; updateUpdates() }
  func updateUpdates() {
   let updater=owner.updates
-  updateStatus.stringValue=updater.message
+  updateStatus.stringValue=updater.message == Updates.idleMessage
+   ? (updater.automatic ? "SideTray checks daily. Choose Install and Relaunch when you’re ready." : "Check for updates manually whenever you like.")
+   : updater.message
   updateSummary.stringValue=updater.candidate?.summary ?? ""
   updateSummary.isHidden=updateSummary.stringValue.isEmpty
   updateSummary.toolTip=updater.candidate?.summary
