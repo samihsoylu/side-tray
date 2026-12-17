@@ -68,7 +68,7 @@ extension Controller {
  }
  private func beginLayoutRecovery(afterReturn:Bool) {
   logRecovery(afterReturn ? .menuReturned : .wakeStarted)
-  visibilityMessage="Waiting for the menu bar after wake…"
+  visibilityMessage=""
   wakeRecovery.startEvaluating(singleAttempt:afterReturn,attempt:{ [weak self] token,done in
    self?.attemptWakeRecovery(token:token,completion:done)
   },finished:{ [weak self] ok in
@@ -88,9 +88,7 @@ extension Controller {
     if !afterReturn && self.wakeRecovery.readinessExpired && self.wakeRecovery.attempts == 0 && self.accessReady {
      self.waitForMenuReturn()
     }
-    self.visibilityMessage=self.wakeRecovery.readinessExpired
-     ? "The menu bar did not become ready after waking. SideTray has paused. Use Retry to try again."
-     : "SideTray could not restore the layout after waking and has stopped retrying. Use Retry to try again."
+    if self.accessReady { self.visibilityMessage="" }
    }
    self.logRecovery(ok ? .wakeSucceeded : .wakeExhausted)
    NSLog("SideTray wake recovery: %@ after %d attempts",ok ? "restored" : "stopped",self.wakeRecovery.attempts)

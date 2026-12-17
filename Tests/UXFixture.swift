@@ -152,11 +152,46 @@ final class UXFixture:NSObject {
   owner.refreshSettingsUI()
   try check(!visibleButtons().contains("Check Permissions") && !visibleButtons().contains("Retry"),"Healthy grants need no repair")
   try renderPreview(owner.settings!.contentView!,name:"permissions-ready")
-  owner.unhiddenApps=["example.app"]; owner.refreshSettingsUI()
-  try check(visibleButtons().contains("Retry") && visibleText().contains("One app stayed"),"Partial failure should allow retry")
+  func clickButton(_ title:String) throws {
+   guard let button=views(owner.settings!.contentView!).compactMap({$0 as? NSButton}).first(where:{$0.title==title && !$0.isHiddenOrHasHiddenAncestor && $0.isEnabled}) else { throw FixtureFailure(message:"No enabled button "+title) }
+   try check(button.visibleRect.height>0 && button.visibleRect.width>0,"Button clipped: "+title)
+   button.performClick(nil)
+  }
+  let top=owner.settings!.frame.maxY
+  try clickButton("Permission details")
+  try check(visibleButtons().contains("Open System Settings…"))
+  try renderPreview(owner.settings!.contentView!,name:"permissions-expanded")
+  try clickButton("Permission details")
+  owner.showSettings(destination:"general")
+  try renderPreview(owner.settings!.contentView!,name:"general")
+  try check(visibleButtons().contains("Check for Updates…"))
+  owner.settingsUI!.recorder.performClick(nil)
+  try check(owner.settingsUI!.recorder.recording)
+  owner.showSettings(destination:"apps")
+  try check(!owner.settingsUI!.recorder.recording && abs(owner.settings!.frame.maxY-top)<1,"Tab changes cancel recording and preserve the window top")
+  let samples=[("Cloud Drive","cloud"),("Focus","moon"),("Mail","envelope"),("Notes","note.text"),("Screen Share","rectangle.on.rectangle"),("Timer","timer")]
+  for (index,sample) in samples.enumerated() {
+   let id="fixture.sample.\(index)"
+   owner.placement.remember(sample.0,for:id)
+   owner.fixtureAppIcons[id]=sample.1
+  }
+  owner.placement.commit(["fixture.sample.1","fixture.sample.4"])
+  owner.refreshSettingsUI()
+  try renderPreview(owner.settings!.contentView!,name:"apps")
+  for index in 0..<18 { owner.placement.remember("Work app \(index)",for:"fixture.long.\(index)") }
+  owner.refreshSettingsUI()
+  let lastRow=views(owner.settings!.contentView!).compactMap{$0 as? NSButton}.first{$0.title == "Work app 17"}
+  try check(lastRow != nil,"Long list must contain its last row")
+  owner.settings!.contentView!.layoutSubtreeIfNeeded()
+  lastRow!.scrollToVisible(lastRow!.bounds)
+  try check(lastRow!.visibleRect.height>0,"Last row must be reachable")
+  for index in 0..<18 { owner.placement.forget("fixture.long.\(index)") }
+  owner.unhiddenApps=["fixture.sample.0"]; owner.refreshSettingsUI()
+  try check(visibleButtons().contains("Restore Layout") && visibleText().contains("One app stayed"),"Partial failure should allow retry")
   try renderPreview(owner.settings!.contentView!,name:"partial-retry")
-  owner.recheckPermissions()
+  try clickButton("Restore Layout")
   try check(owner.unhiddenApps.isEmpty,"Explicit Retry must recheck the isolated icon")
+
   owner.fixtureHelperRunning=false; owner.recoveryBlocked=true
   owner.preserveInterruptedLayout()
   owner.fixtureHelperRunning=true; owner.recoveryBlocked=false
@@ -164,12 +199,12 @@ final class UXFixture:NSObject {
   owner.fixtureResumeVisibility={ done in resumes += 1; done(resumes > 1) }
   for _ in 0..<4 { owner.updatePermissionRecovery() }
   owner.refreshSettingsUI()
-  try check(resumes == 0 && !owner.canManageVisibility && visibleButtons().contains("Retry"),"Restarting the helper must retain Retry until the layout is restored")
+  try check(resumes == 0 && !owner.canManageVisibility && visibleButtons().contains("Restore Layout"),"Restarting the helper must retain Retry until the layout is restored")
   owner.permissionRecovery.retry()
   for _ in 0..<4 { owner.updatePermissionRecovery() }
-  try check(resumes == 1 && visibleButtons().contains("Retry") && !owner.canManageVisibility,"A failed retry must not loop")
+  try check(resumes == 1 && visibleButtons().contains("Restore Layout") && !owner.canManageVisibility,"A failed retry must not loop")
   owner.permissionRecovery.retry(); owner.updatePermissionRecovery()
-  try check(resumes == 2 && owner.canManageVisibility && !visibleButtons().contains("Retry"),"Successful resume restores the healthy state")
+  try check(resumes == 2 && owner.canManageVisibility && !visibleButtons().contains("Restore Layout"),"Successful resume restores the healthy state")
   owner.fixtureResumeVisibility=nil; owner.permissionRecovery=PermissionRecovery()
   print("PASS: helper restart with unchanged grants preserves Retry and bounds failed resume")
   var restorations=0
@@ -180,7 +215,14 @@ final class UXFixture:NSObject {
   for _ in 0..<20 { owner.applyVisibility { ok in if !ok { rejected += 1 } } }
   owner.updatePermissionRecovery(); owner.refreshSettingsUI()
   try check(rejected == 20 && restorations == 1 && owner.visibilityPaused,"Queued/discovery attempts must not restart a failed layout")
-  try check(visibleText().contains("Menu bar management paused") && !visibleText().contains("SideTray is ready"),"Paused UI must not claim readiness or missing permission")
+  owner.toggle()
+  try check(owner.settingsTab == "apps" && visibleButtons().contains("Restore Layout"))
+  try renderPreview(owner.settings!.contentView!,name:"paused")
+  owner.settings!.appearance=NSAppearance(named:.darkAqua)
+  try renderPreview(owner.settings!.contentView!,name:"paused-dark")
+  owner.settings!.appearance=nil
+  try check(visibleText().contains("Layout paused") && !visibleText().contains("SideTray is ready"),"Paused UI must not claim readiness or missing permission")
+  for index in 0..<6 { owner.placement.forget("fixture.sample.\(index)") }
   owner.visibilityPaused=false; owner.fixtureControlAccess=false
   owner.pauseAfterVisibilityFailure()
   try check(!owner.visibilityPaused && restorations == 2,"Permission loss must retain its own automatic recovery")
@@ -244,6 +286,8 @@ final class UXFixture:NSObject {
   owner.fixtureWakeAttempt=nil
   owner.handleSleep(); owner.handleWake()
   for _ in 0..<30 { wakeTasks.removeFirst()() }
+  try renderPreview(owner.settings!.contentView!,name:"waiting")
+  try check(visibleText().contains("Waiting for the menu bar") && visibleButtons().contains("Restore Layout"))
   try check(owner.awaitingMenuReturn && owner.wakeRecovery.attempts == 0 && wakeTasks.isEmpty,"No layout was attempted while the status item was missing")
   var returns=0
   owner.fixtureWakeAttempt={ _,done in returns += 1; done(true) }
@@ -260,6 +304,7 @@ final class UXFixture:NSObject {
   try check(wakeTasks.count == 1 && owner.wakeRecovery.isActive)
   wakeTasks.removeFirst()()
   try check(returns == 1 && owner.canManageVisibility && !owner.awaitingMenuReturn)
+  try check(!visibleButtons().contains("Restore Layout") && visibleText().contains("Checked apps stay visible"))
   owner.pauseAfterVisibilityFailure(missingButton:true)
   owner.fixtureWakeAttempt={ _,done in returns += 1; done(false) }
   owner.checkMenuReturn()
@@ -361,6 +406,7 @@ final class UXFixture:NSObject {
   owner.fixtureInstalled=true; owner.fixtureControlAccess=false
   owner.setupPending=true; owner.menuDataAccess = .permissionRequired; owner.menuDataReadable=false
   owner.refreshSettingsUI()
+  try renderPreview(owner.settings!.contentView!,name:"first-run")
   try check(visibleText().contains("Set Up SideTray") && !visibleText().contains("again"),"First setup must never imply previous approval")
   let accessButtons=views(owner.settings!.contentView!).compactMap { $0 as? NSButton }.filter { $0.title == "Request Access…" }
   try check(accessButtons.count == 2,"Both missing permissions must use Request Access")
@@ -462,7 +508,7 @@ final class UXFixture:NSObject {
   try check(owner.permissionRecovery.state == .complete)
   try check(owner.placement.visible == choices,"Permission recovery must preserve choices")
   owner.showSettings(destination:"permissions")
-  try check(visibleText().contains("Your saved app choices have been restored"))
+  try check(visibleText().contains("Permissions granted") && !visibleButtons().contains("Restore Layout"))
   try check(!owner.settingsUI!.navigation.isHidden && owner.settingsUI!.navigation.isEnabled(forSegment:0))
   owner.permissionRecovery=PermissionRecovery()
   owner.fixtureInstalled=nil; owner.fixtureControlAccess=nil; owner.fixtureHelperRunning=nil; owner.fixtureResumeVisibility=nil
@@ -470,7 +516,7 @@ final class UXFixture:NSObject {
   owner.setupPending=false; owner.menuDataAccess = .unavailable
   owner.refreshSettingsUI()
   try check(visibleText().contains("Settings unavailable"))
-  try check(visibleText().contains("does not establish that permission is missing"))
+  try check(visibleText().contains("before changing permissions"))
   owner.fixtureControlAccess=true; owner.menuDataAccess = .available; owner.menuDataReadable=true
   owner.refreshSettingsUI()
   try check(visibleText().contains("✓ Full Disk Access"),"A missing helper must not be described as a missing permission")

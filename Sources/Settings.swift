@@ -52,7 +52,7 @@ private final class AppRow {
   check=NSButton(checkboxWithTitle:owner.placement.names[bundle] ?? bundle,target:owner,action:#selector(Controller.changeVisibility(_:)))
   check.identifier=NSUserInterfaceItemIdentifier(bundle)
   check.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
-  check.toolTip="Checked: visible in the menu bar. Unchecked: in SideTray."
+  check.cell?.lineBreakMode = .byTruncatingTail
   state.font = .systemFont(ofSize:11)
   forget=NSButton(title:"Forget",target:owner,action:#selector(Controller.forgetApp(_:)))
   forget.identifier=NSUserInterfaceItemIdentifier(bundle); forget.bezelStyle = .inline
@@ -75,6 +75,10 @@ final class SettingsUI:NSObject {
  private let setupHelp=label("New apps are hidden by default. Check the apps you want to keep visible, then start SideTray.")
  private let empty=label("No menu bar apps found. Open one and it will appear here.")
  private let refresh=NSButton(title:"Refresh Apps",target:nil,action:nil)
+ private let layoutTitle=label("",heading:true)
+ private let layoutHelp=label("")
+ private let restore=NSButton(title:"Restore Layout",target:nil,action:nil)
+ private var layoutRow:NSStackView!
  private let checkPermissions=NSButton(title:"Retry",target:nil,action:nil)
  private let start=NSButton(title:"Start SideTray",target:nil,action:nil)
  let recorder=ShortcutRecorder()
@@ -100,15 +104,16 @@ final class SettingsUI:NSObject {
  private let dataOpen=NSButton(title:"Open System Settings…",target:nil,action:nil)
  private let dataHelp=label("")
  private let accessHelp=label("")
- private let permissionDetail=label("Full Disk Access grants broader access to protected files. SideTray uses it for menu bar visibility preferences and saves their original values for recovery. App icons come from the apps themselves; Screen Recording is not required.")
- private let details=NSButton(checkboxWithTitle:"Permission details",target:nil,action:nil)
+ private let permissionDetail=label("Full Disk Access includes protected files. SideTray uses it to save and restore menu bar settings. It gets icons from each app without recording your screen.")
+ private let details=NSButton(title:"Permission details",target:nil,action:nil)
+ private var expanded=false
  private let next=NSButton(title:"Choose Apps…",target:nil,action:nil)
  private let message=label("")
  private var selected="apps"
 
  init(owner:Controller) {
   self.owner=owner
-  window=NSWindow(contentRect:NSRect(x:0,y:0,width:500,height:520),styleMask:[.titled,.closable],backing:.buffered,defer:false)
+  window=NSWindow(contentRect:NSRect(x:0,y:0,width:500,height:390),styleMask:[.titled,.closable],backing:.buffered,defer:false)
   super.init()
   window.title="SideTray Settings"; window.isReleasedWhenClosed=false; window.center()
   let root=NSView(); window.contentView=root
@@ -126,7 +131,9 @@ final class SettingsUI:NSObject {
    for view in views where !(view is NSButton) { view.widthAnchor.constraint(equalTo:result.widthAnchor).isActive=true }
    return result
   }
-  scroll.hasVerticalScroller=true; scroll.autohidesScrollers=true; scroll.drawsBackground=false
+  scroll.hasVerticalScroller=true; scroll.autohidesScrollers=true
+  scroll.borderType = .bezelBorder
+  scroll.backgroundColor = .controlBackgroundColor
   let document=AppListDocument(); document.translatesAutoresizingMaskIntoConstraints=false
   document.addSubview(appRows); scroll.documentView=document
   NSLayoutConstraint.activate([
@@ -136,9 +143,24 @@ final class SettingsUI:NSObject {
   ])
   refresh.target=owner; refresh.action=#selector(Controller.refreshSettings)
   start.target=owner; start.action=#selector(Controller.finishSetup)
-  let apps=column([label("Show in Menu Bar",heading:true),appHelp,setupHelp,scroll,empty,stack([spacer(),refresh,start],horizontal:true)])
-  scroll.heightAnchor.constraint(greaterThanOrEqualToConstant:185).isActive=true
-  let fill=scroll.heightAnchor.constraint(equalTo:apps.heightAnchor,constant:-100); fill.priority = .defaultLow; fill.isActive=true
+  restore.target=owner; restore.action=#selector(Controller.recheckPermissions)
+  restore.setContentCompressionResistancePriority(.required,for:.horizontal)
+  let status=stack([layoutTitle,layoutHelp],spacing:3)
+  layoutHelp.widthAnchor.constraint(equalTo:status.widthAnchor).isActive=true
+  layoutRow=stack([status,spacer(),restore],horizontal:true)
+  let list=NSView()
+  list.addSubview(scroll); list.addSubview(empty)
+  scroll.translatesAutoresizingMaskIntoConstraints=false; empty.translatesAutoresizingMaskIntoConstraints=false
+  NSLayoutConstraint.activate([
+   scroll.leadingAnchor.constraint(equalTo:list.leadingAnchor),scroll.trailingAnchor.constraint(equalTo:list.trailingAnchor),
+   scroll.topAnchor.constraint(equalTo:list.topAnchor),scroll.bottomAnchor.constraint(equalTo:list.bottomAnchor),
+   empty.centerYAnchor.constraint(equalTo:list.centerYAnchor),empty.centerXAnchor.constraint(equalTo:list.centerXAnchor),
+   empty.widthAnchor.constraint(lessThanOrEqualTo:list.widthAnchor,constant:-20)
+  ])
+  let apps=column([layoutRow,label("Show in Menu Bar",heading:true),appHelp,setupHelp,list,stack([spacer(),refresh,start],horizontal:true)])
+  scroll.heightAnchor.constraint(greaterThanOrEqualToConstant:100).isActive=true
+  scroll.setContentHuggingPriority(.defaultLow,for:.vertical)
+  let fill=list.heightAnchor.constraint(equalTo:apps.heightAnchor); fill.priority = .init(1); fill.isActive=true
   page("apps",apps)
 
   recorder.began={ [weak owner,weak self] in owner?.shortcut.unregister(); self?.shortcutHelp.stringValue="Press your combination. Escape cancels." }
@@ -148,7 +170,7 @@ final class SettingsUI:NSObject {
    owner?.registerShortcut(); self?.updateShortcut()
   }
   recorder.widthAnchor.constraint(equalToConstant:170).isActive=true
-  clear.target=self; clear.action=#selector(clearShortcut); clear.bezelStyle = .inline
+  clear.target=self; clear.action=#selector(clearShortcut); clear.bezelStyle = .rounded; clear.controlSize = .small
   login.target=owner; login.action=#selector(Controller.changeLogin(_:))
   updateCheck.target=self; updateCheck.action=#selector(checkUpdates)
   updateInstall.target=self; updateInstall.action=#selector(installUpdate)
@@ -156,7 +178,11 @@ final class SettingsUI:NSObject {
   updateAutomatic.target=self; updateAutomatic.action=#selector(changeAutomaticUpdates)
   updateSummary.maximumNumberOfLines=6
   updateSummary.lineBreakMode = .byTruncatingTail
-  page("general",column([label("Keyboard Shortcut",heading:true),stack([NSTextField(labelWithString:"Open SideTray"),spacer(),recorder,clear],horizontal:true),shortcutHelp,NSBox.separator(),login,loginHelp,NSBox.separator(),label("Updates",heading:true),updateAutomatic,updateStatus,updateSummary,stack([spacer(),updateCancel,updateCheck,updateInstall],horizontal:true)]))
+  let general=column([login,loginHelp,NSBox.separator(),
+    stack([label("Open SideTray",heading:true),spacer(),recorder,clear],horizontal:true),shortcutHelp,
+    NSBox.separator(),label("Updates",heading:true),updateAutomatic,updateStatus,updateSummary,
+    stack([spacer(),updateCancel,updateCheck,updateInstall],horizontal:true)])
+  page("general",general)
 
   controlOpen.target=owner; controlOpen.action=#selector(Controller.openPermissions)
   revealApp.target=owner; revealApp.action=#selector(Controller.showPermissionApp)
@@ -168,7 +194,9 @@ final class SettingsUI:NSObject {
   permissionApp.translatesAutoresizingMaskIntoConstraints=false
   NSLayoutConstraint.activate([permissionApp.widthAnchor.constraint(equalToConstant:56),permissionApp.heightAnchor.constraint(equalToConstant:56)])
   permissionDragRow=stack([permissionApp,stack([label("Drag SideTray to add it",heading:true),label("Missing from the list? Drag the highlighted icon into the permission list in System Settings, then turn it on.")],spacing:4)],horizontal:true,spacing:12)
-  details.target=self; details.action=#selector(toggleDetails); details.bezelStyle = .disclosure; details.setAccessibilityLabel("Permission details")
+  details.target=self; details.action=#selector(toggleDetails)
+  details.isBordered=false; details.imagePosition = .imageLeading
+  details.font = .systemFont(ofSize:12); details.contentTintColor = .secondaryLabelColor
   next.target=self; next.action=#selector(chooseApps)
   checkPermissions.target=owner; checkPermissions.action=#selector(Controller.recheckPermissions)
   let permissions=column([setupTitle,setupDescription,stack([controlState,spacer(),controlOpen],horizontal:true),controlHelp,NSBox.separator(),stack([dataState,spacer(),dataOpen],horizontal:true),dataHelp,permissionDragRow,revealApp,accessHelp,details,permissionDetail,stack([next,spacer(),checkPermissions],horizontal:true)])
@@ -179,17 +207,18 @@ final class SettingsUI:NSObject {
   page("permissions",permissionScroll)
 
   let about=NSButton(image:NSImage(systemSymbolName:"info.circle",accessibilityDescription:"About SideTray")!,target:owner,action:#selector(Controller.openAbout)); about.isBordered=false; about.toolTip="About SideTray"; about.setAccessibilityLabel("About SideTray")
-  let footer=stack([about,spacer()],horizontal:true)
+  about.setContentHuggingPriority(.required,for:.horizontal)
   let appIcon=NSImageView(); appIcon.imageScaling = .scaleProportionallyDown
   appIcon.image=Controller.bundledIcon
   appIcon.setAccessibilityElement(false)
   appIcon.translatesAutoresizingMaskIntoConstraints=false
   NSLayoutConstraint.activate([appIcon.widthAnchor.constraint(equalToConstant:28),appIcon.heightAnchor.constraint(equalToConstant:28)])
-  let header=stack([appIcon,navigation,spacer()],horizontal:true)
-  let body=column([header,tabs,message,footer]); root.addSubview(body)
+  let header=stack([appIcon,spacer(),navigation,spacer(),about],horizontal:true)
+  navigation.centerXAnchor.constraint(equalTo:header.centerXAnchor).isActive=true
+  let body=column([header,NSBox.separator(),tabs,message]); root.addSubview(body)
   NSLayoutConstraint.activate([body.leadingAnchor.constraint(equalTo:root.leadingAnchor,constant:24),body.trailingAnchor.constraint(equalTo:root.trailingAnchor,constant:-24),body.topAnchor.constraint(equalTo:root.topAnchor,constant:18),body.bottomAnchor.constraint(equalTo:root.bottomAnchor,constant:-16)])
   tabs.setContentHuggingPriority(.defaultLow,for:.vertical)
-  tabs.heightAnchor.constraint(greaterThanOrEqualToConstant:330).isActive=true
+  tabs.heightAnchor.constraint(greaterThanOrEqualToConstant:100).isActive=true
   message.setContentCompressionResistancePriority(.required,for:.vertical)
  }
  #if SIDETRAY_PERMISSION_JOURNEY
@@ -205,7 +234,7 @@ final class SettingsUI:NSObject {
  @objc private func selectPane() { select(["apps","general","permissions"][navigation.selectedSegment]); update() }
  @objc private func chooseApps() { select("apps"); update() }
  @objc private func clearShortcut() { recorder.cancel(); ShortcutChoice.save(nil); owner.registerShortcut(); updateShortcut() }
- @objc private func toggleDetails() { update() }
+ @objc private func toggleDetails() { expanded.toggle(); update() }
  func restoreFocus(_ bundle:String) { if window.isKeyWindow,let row=rows[bundle] { window.makeFirstResponder(row.check) } }
  @objc private func checkUpdates() { owner.updates.check() }
  @objc private func installUpdate() { owner.updates.install() }
@@ -223,29 +252,53 @@ final class SettingsUI:NSObject {
   updateInstall.isHidden=updater.candidate == nil
   updateInstall.isEnabled = !updater.installing && !updater.busy
   updateCancel.isHidden = !updater.busy || !updater.message.hasPrefix("Downloading")
+  if selected == "general" { fitWindow() }
  }
- func updateMessage() { message.stringValue=owner.visibilityMessage; message.isHidden=owner.visibilityMessage.isEmpty }
+ func updateMessage() {
+  message.stringValue=owner.visibilityMessage
+  message.isHidden=owner.visibilityMessage.isEmpty || selected == "general"
+ }
  func updateShortcut() {
   guard !recorder.recording else { return }
   let choice=ShortcutChoice.load(); recorder.title=shortcutTitle(choice)
   clear.isEnabled=choice != nil
   shortcutHelp.stringValue=owner.shortcut.error ?? (choice == nil ? "Shortcut off. Click Record Shortcut to set one." : "Click the shortcut to change it. Escape closes the tray.")
  }
+ // Keep the title bar stationary as the selected page changes. Long setup
+ // instructions have their own scroll view, including on compact screens.
+ private func fitWindow() {
+  let height:CGFloat
+  switch selected {
+  case "permissions":
+   let compact=owner.accessReady && !owner.setupPending
+   height=compact ? (expanded ? 390 : 230) : 500
+  case "general": height=updateSummary.isHidden ? 350 : 470
+  default: height=layoutRow.isHidden ? 390 : 450
+  }
+  var frame=window.frame
+  let target=window.frameRect(forContentRect:NSRect(x:0,y:0,width:500,height:height)).height
+  guard abs(frame.height-target)>0.5 else { return }
+  frame.origin.y += frame.height-target
+  frame.size.height=target
+  window.setFrame(window.constrainFrameRect(frame,to:window.screen),display:window.isVisible)
+ }
  func update() {
-  updateMessage(); updateShortcut(); updateUpdates()
-  login.state=SMAppService.mainApp.status == .enabled ? .on : .off
-  loginHelp.stringValue=SMAppService.mainApp.status == .requiresApproval ? "Approve SideTray in macOS Login Items to finish enabling it." : "Start SideTray automatically when you sign in."
+  updateShortcut(); updateUpdates()
+  let loginStatus=SMAppService.mainApp.status
+  login.state=loginStatus == .enabled ? .on : .off
+  loginHelp.stringValue="Approve SideTray in macOS Login Items to finish enabling it."
+  loginHelp.isHidden=loginStatus != .requiresApproval
   let granted=owner.controlAccessGranted, dataReady=owner.menuDataReadable
   let needsPermission = !granted || owner.menuDataAccess == .permissionRequired
-  let recovering = !owner.setupPending && owner.permissionRecovery.isActive
+  let recovering = !owner.setupPending && owner.permissionRecovery.isActive && !owner.accessReady
   // Recovery gates menu placement, not maintenance such as installing updates.
   navigation.isHidden=false
   navigation.setEnabled(!recovering,forSegment:0)
   if recovering && selected == "apps" { select("permissions") }
-  window.title=owner.setupPending ? "Set Up SideTray" : recovering && selected == "permissions" ? "Restore access to SideTray" : "SideTray Settings"
-  setupTitle.stringValue=owner.setupPending ? "Set Up SideTray" : (owner.accessReady ? "SideTray is ready" : needsPermission ? "Access needed" : "Connecting to menu bar settings")
+  window.title=owner.setupPending ? "Set Up SideTray" : recovering && needsPermission && selected == "permissions" ? "Restore access to SideTray" : "SideTray Settings"
+  setupTitle.stringValue=owner.setupPending ? "Set Up SideTray" : (owner.accessReady ? "Permissions granted" : needsPermission ? "Access needed" : "Connecting to menu bar settings")
   if owner.recoveryBlocked { setupTitle.stringValue="Recovery needs attention" }
-  setupDescription.stringValue = !owner.isInstalled ? "Move SideTray to Applications and open it there to continue." : owner.setupPending ? "Allow these two permissions, then choose which apps stay visible. Your menu bar stays unchanged until you start SideTray." : "Restore the missing access below. Your app choices are saved."
+  setupDescription.stringValue = !owner.isInstalled ? "Move SideTray to Applications and open it there to continue." : owner.setupPending ? "Grant access, then choose which apps stay visible. Your menu bar won’t change until you start SideTray." : "Restore the missing access below. Your app choices are saved."
   setupDescription.isHidden = !owner.setupPending && owner.accessReady
   controlState.stringValue=granted ? "✓ Device Control" : "1. Device Control"
   dataState.stringValue=dataReady ? "✓ Full Disk Access" : owner.menuDataAccess == .checking ? "Checking settings access…" : owner.menuDataAccess == .unavailable ? "Settings unavailable" : "2. Full Disk Access"
@@ -255,14 +308,15 @@ final class SettingsUI:NSObject {
   controlOpen.title = granted ? "Open System Settings…" : "Request Access…"
   dataOpen.title = dataReady ? "Open System Settings…" : "Request Access…"
   controlOpen.isEnabled=owner.isInstalled
-  controlHelp.stringValue = "Allow SideTray to find and open your apps’ menu bar items."
+  controlHelp.stringValue = "Lets SideTray find and open your apps’ menu bar items."
   permissionDragRow.isHidden = !needsPermission
-  revealApp.isHidden = permissionDragRow.isHidden || details.state != .on
-  controlOpen.isHidden=recovering ? granted : granted && details.state != .on
-  dataOpen.isHidden = owner.menuDataAccess != .permissionRequired && (!dataReady || recovering || details.state != .on)
-  dataHelp.stringValue=dataReady ? "Menu bar visibility settings are connected." : owner.menuSwitches.hasRecoveryRecord ? "Allow Full Disk Access, then use Quit & Reopen. SideTray needs this access to restore your hidden icons." : "Required to hide icons. macOS grants broader file access; SideTray uses it for menu bar settings."
+  revealApp.isHidden = permissionDragRow.isHidden || !expanded
+  controlOpen.isHidden=recovering ? granted : granted && !expanded
+  dataOpen.isHidden = owner.menuDataAccess != .permissionRequired && (!dataReady || recovering || !expanded)
+  dataHelp.stringValue=dataReady ? "Lets SideTray hide and restore menu bar icons." :
+   "macOS grants broad file access. SideTray uses it to save and restore menu bar settings."
   if owner.menuDataAccess == .unavailable {
-   dataHelp.stringValue="Menu bar settings could not be read. This can be a temporary error or an unsupported macOS format; it does not establish that permission is missing. Choose Retry."
+   dataHelp.stringValue="SideTray couldn’t read the menu bar settings. Try again before changing permissions."
   } else if owner.menuDataAccess == .checking { dataHelp.stringValue="Checking access to macOS menu bar settings." }
   else if owner.menuDataAccess == .unsupported { dataHelp.stringValue="This build enables macOS 26 and 27. SideTray will not change menu bar settings on another major version. Install a compatible SideTray update." }
   if dataReady && granted && !owner.recoveryHelperRunning && (!owner.setupPending || owner.setupReadiness.state == .exhausted) { dataHelp.stringValue="Access is granted. The recovery helper is not running; choose Retry." }
@@ -276,9 +330,6 @@ final class SettingsUI:NSObject {
    setupDescription.isHidden=false
    setupDescription.stringValue="macOS needs you to approve SideTray again. Your app choices are saved and will resume when access is ready."
    accessHelp.stringValue="If SideTray is already enabled, remove it with − and add it from Applications with +. Choose Quit & Reopen if macOS asks."
-   if owner.menuDataAccess == .permissionRequired && !owner.menuSwitches.hasRecoveryRecord {
-    dataHelp.stringValue="Required to hide icons. macOS grants broader file access; SideTray uses it for menu bar settings."
-   }
    if !needsPermission {
     let needsAttention=owner.permissionRecovery.state == .needsAttention || owner.recoveryBlocked || !owner.recoveryHelperRunning
     setupTitle.stringValue = !dataReady ? "Menu bar settings unavailable" : needsAttention ? "Your menu bar needs attention" : "Restoring your menu bar…"
@@ -287,21 +338,34 @@ final class SettingsUI:NSObject {
      : needsAttention ? "Access is restored, but the saved layout could not be applied. Check the message below, then try again."
      : "Access is restored. SideTray is reconnecting and applying your saved app choices."
    }
-  } else if !owner.setupPending && owner.permissionRecovery.state == .complete && owner.accessReady {
-   setupDescription.isHidden=false
-   setupDescription.stringValue="Your saved app choices have been restored. SideTray is ready to use."
   }
-  if owner.visibilityPaused && !needsPermission {
-   setupTitle.stringValue="Menu bar management paused"
-   setupDescription.isHidden=false
-   setupDescription.stringValue="Your permissions are working. SideTray stopped retrying to keep the menu bar stable. Use Retry to try your saved layout again."
+  details.image=NSImage(systemSymbolName:expanded ? "chevron.down" : "chevron.right",accessibilityDescription:nil)
+  details.setAccessibilityLabel(expanded ? "Hide permission details" : "Show permission details")
+  controlHelp.isHidden=granted && !expanded
+  dataHelp.isHidden=dataReady && !expanded && (owner.recoveryHelperRunning || owner.setupPending)
+  layoutRow.isHidden = !owner.layoutNeedsAttention
+  let restoring=owner.wakeRecovery.isActive || owner.permissionRecovery.state == .resuming
+  restore.isHidden=restoring
+  restore.isEnabled = !owner.checkingPermissions && !owner.placementBusy
+  if restoring || owner.awaitingMenuReturn {
+   layoutTitle.stringValue=restoring ? "Restoring your menu bar…" : "Waiting for the menu bar"
+   layoutHelp.stringValue="SideTray will apply your choices when the menu bar is ready."
+  } else if !owner.unhiddenApps.isEmpty && owner.canManageVisibility {
+   layoutTitle.stringValue=owner.unhiddenApps.count == 1 ? "One app stayed visible" : "Some apps stayed visible"
+   layoutHelp.stringValue="Your other apps are arranged as requested."
+  } else {
+   layoutTitle.stringValue="Layout paused"
+   layoutHelp.stringValue="Your choices are saved. Restore them when the menu bar is available."
   }
-  if owner.wakeRecovery.isActive && !needsPermission {
-   setupTitle.stringValue="Restoring your menu bar…"
+  if owner.layoutNeedsAttention && !restoring {
    setupDescription.isHidden=false
-   setupDescription.stringValue="SideTray is waiting for macOS and retrying your saved layout. Your permissions are working."
+   setupDescription.stringValue="Manage your menu bar layout in Apps."
   }
-  permissionDetail.isHidden=details.state != .on
+  permissionDetail.isHidden = !expanded
+  if owner.setupPending && owner.accessReady && !owner.setupReadiness.isActive {
+   setupTitle.stringValue="Permissions granted"
+   setupDescription.stringValue="Choose which apps stay visible before you start SideTray."
+  }
   if owner.setupPending && owner.setupReadiness.isActive {
    setupTitle.stringValue="Connecting to the menu bar…"
    setupDescription.isHidden=false
@@ -309,17 +373,12 @@ final class SettingsUI:NSObject {
   }
   next.isHidden = !owner.setupPending; next.isEnabled=owner.accessReady && !owner.visibilityPaused && !owner.wakeRecovery.isActive && !owner.setupReadiness.isActive
   setupHelp.isHidden = !owner.setupPending
-  appHelp.stringValue=owner.wakeRecovery.isActive ? "Restoring your saved menu bar layout after wake…" : owner.visibilityPaused ? "Menu bar management is paused. Choose Retry in Permissions." : owner.accessReady ? "Choose which apps stay in the menu bar. Everything else appears in SideTray." : "Finish the permissions in the Permissions tab to choose your apps."
+  appHelp.stringValue=owner.accessReady ? "Checked apps stay visible. The rest appear in SideTray." : "Finish setup in Permissions to choose your apps."
+  appHelp.isHidden=owner.setupPending || !layoutRow.isHidden
   start.isHidden = !owner.setupPending; start.isEnabled=owner.accessReady && !owner.visibilityPaused && !owner.wakeRecovery.isActive && !owner.setupReadiness.isActive && !owner.placementBusy
   refresh.isHidden=owner.setupPending; refresh.isEnabled = !owner.placementBusy
-  let partial = !owner.unhiddenApps.isEmpty && owner.canManageVisibility
-  if partial {
-   setupTitle.stringValue="One app stayed in the menu bar"
-   setupDescription.isHidden=false
-   setupDescription.stringValue="Your other apps are arranged. Retry to hide the remaining icon."
-  }
   checkPermissions.isHidden = needsPermission || owner.wakeRecovery.isActive || owner.setupReadiness.isActive ||
-   owner.permissionRecovery.state == .resuming || (owner.accessReady && !owner.visibilityPaused && !recovering && !partial)
+   owner.permissionRecovery.state == .resuming || owner.accessReady
   checkPermissions.isEnabled = !owner.checkingPermissions && !owner.setupReadiness.isActive && owner.permissionRecovery.state != .resuming
   if !owner.menuManagementSupported {
    window.title="SideTray Settings"
@@ -335,7 +394,9 @@ final class SettingsUI:NSObject {
    dataOpen.isHidden=true; permissionDragRow.isHidden=true; revealApp.isHidden=true
    accessHelp.isHidden=true; details.isHidden=true; permissionDetail.isHidden=true
    next.isHidden=true; start.isHidden=true; setupHelp.isHidden=true; refresh.isHidden=true; checkPermissions.isHidden=true
-  } else { controlState.isHidden=false; controlHelp.isHidden=false; details.isHidden=false }
+  } else { controlState.isHidden=false; details.isHidden=false }
+  updateMessage()
+  fitWindow()
   guard selected == "apps" else { return }
   let entries=owner.availableEntries()
   for e in entries { if let bundle=e.app.bundleIdentifier { owner.placement.remember(e.app.localizedName ?? bundle,for:bundle) } }
@@ -360,21 +421,28 @@ final class SettingsUI:NSObject {
    guard let row=rows[bundle] else { continue }
    let app=NSRunningApplication.runningApplications(withBundleIdentifier:bundle).first
    let url=NSWorkspace.shared.urlForApplication(withBundleIdentifier:bundle)
-   let running=app != nil
+   var running=app != nil
    let installed=url != nil
    row.icon.image=app?.icon ?? url.map { NSWorkspace.shared.icon(forFile:$0.path) }
-    ?? NSImage(systemSymbolName:"app",accessibilityDescription:nil)
+    ?? NSImage(systemSymbolName:"square.dashed",accessibilityDescription:nil)
+   #if SIDETRAY_UX_FIXTURE && !SIDETRAY_PERMISSION_JOURNEY
+   if let symbol=owner.fixtureAppIcons[bundle] {
+    running=true; row.icon.image=NSImage(systemSymbolName:symbol,accessibilityDescription:nil)
+   }
+   #endif
    row.check.title=owner.placement.names[bundle] ?? bundle
+   row.check.toolTip=row.check.title+" — Check to keep in the menu bar."
    row.check.tag=index; row.check.state=owner.placement.visible.contains(bundle) ? .on : .off
-   row.check.isEnabled=owner.accessReady && !owner.visibilityPaused && !owner.wakeRecovery.isActive && !owner.placementBusy && !owner.openingMenu
+   row.check.isEnabled=(owner.setupPending ? owner.accessReady : owner.canManageVisibility) && !owner.placementBusy && !owner.openingMenu
    row.state.stringValue=running ? "" : installed ? "Not running" : "Unavailable"
    if running && !owner.setupPending {
-    if owner.unhiddenApps.contains(bundle) { row.state.stringValue="Still visible · Retry in Permissions" }
+    if owner.unhiddenApps.contains(bundle) { row.state.stringValue="Still visible" }
     else if owner.sharedVisible.contains(bundle) && !owner.placement.visible.contains(bundle) { row.state.stringValue="Shares a visible icon" }
    }
    row.forget.isHidden=running || installed; row.forget.isEnabled = !owner.placementBusy
   }
   empty.isHidden = !bundles.isEmpty
+  scroll.isHidden=bundles.isEmpty
  }
 
 }
@@ -384,6 +452,10 @@ private extension NSBox {
 }
 
 extension Controller {
+ var layoutNeedsAttention:Bool {
+  !setupPending && accessReady && (visibilityPaused || permissionRecovery.isActive ||
+    wakeRecovery.isActive || (!unhiddenApps.isEmpty && canManageVisibility))
+ }
  @objc func openAbout() {
   let paragraph=NSMutableParagraphStyle(); paragraph.alignment = .center; paragraph.lineSpacing=2
   let credits=NSMutableAttributedString(string:"Author\nSamih Soylu\nmail@samihsoylu.nl",attributes:[.font:NSFont.systemFont(ofSize:12),.foregroundColor:NSColor.labelColor,.paragraphStyle:paragraph])
@@ -401,7 +473,7 @@ extension Controller {
  func showSettings(destination:String?=nil) {
   dismissTray()
   if settingsUI == nil { settingsUI=SettingsUI(owner:self); settings=settingsUI?.window }
-  settingsUI?.select(destination ?? (permissionRecovery.isActive ? "permissions" : nil)); settingsUI?.update()
+  settingsUI?.select(destination ?? (layoutNeedsAttention ? "apps" : permissionRecovery.isActive ? "permissions" : nil)); settingsUI?.update()
   settings?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true)
   #if !SIDETRAY_UX_FIXTURE || SIDETRAY_PERMISSION_JOURNEY
   DispatchQueue.main.async { [weak self] in self?.advancePermissionSetup() }

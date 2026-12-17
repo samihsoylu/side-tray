@@ -4,7 +4,7 @@
 
 In builds with tray ordering, drag an icon between other icons and release it inside the row. The order stays on this Mac. Use the left and right arrows to page through a long row. Right-click a tray icon to keep it in the menu bar.
 
-If one app stays visible, check its row in **Apps**. Some helpers share one macOS switch. If an app could not be hidden, use **Permissions → Retry**. Your saved choices and other apps remain available.
+If one app stays visible, check its row in **Apps**. Some helpers share one macOS switch. If an app could not be hidden, use **Apps → Restore Layout**. Your saved choices and other apps remain available.
 
 ## macOS says “SideTray” Not Opened
 
@@ -29,11 +29,17 @@ SideTray automatically opens **Restore access to SideTray** when it detects miss
 2. If SideTray already looks enabled, remove only SideTray from the affected list with **−**, then use **+** to add `/Applications/SideTray.app` again.
 3. Approve any macOS authentication locally. Choose **Quit & Reopen** if macOS asks.
 
-SideTray checks automatically and resumes your saved layout when access is ready. **Retry** retries a failed recovery. If the screen says menu bar settings are unavailable, follow its status message; that does not necessarily mean a permission is missing.
+SideTray checks automatically and resumes your saved layout when access is ready. Use **Retry** if SideTray can’t read menu bar settings or restart its recovery helper. If the screen says menu bar settings are unavailable, follow its status message; that does not necessarily mean a permission is missing.
 
 Use **Show App in Finder** to locate the running app when adding it. First-time setup says **Set Up SideTray** and does not describe a previous grant.
 
 Your app choices are retained. Apple Developer ID signing and notarization remain deferred; the stable self-signed identity does not remove the first-open warning.
+
+## Menu bar layout paused
+
+If the menu bar disappears during sign-in, a session change or wake, SideTray checks for its button to return. Once it’s available again, SideTray can restore the saved layout automatically. It stops after one unsuccessful return attempt to prevent flickering.
+
+If the layout stays paused, open **Settings → Apps → Restore Layout**. Leave working permissions enabled. **Refresh Apps** updates the list of apps without restoring the layout.
 
 ## Icons did not return when quitting
 
@@ -57,4 +63,4 @@ Once you press **Start SideTray**, your setup choices are kept even if applying 
 
 ### Recovery logs
 
-SideTray keeps a small local diagnostic history in `~/Library/Application Support/SideTray/Diagnostics/`: `recovery.jsonl` and `recovery.previous.jsonl`. Each file is capped at 256 KiB. The records contain timestamps, recovery-cycle/attempt numbers, fixed reasons (such as an open popup or a missing menu-bar button), readiness flags and icon counts. They exclude app names, bundle identifiers, menu contents and raw error messages. Nothing is uploaded automatically. If a wake issue recurs, these files can help identify which check blocked recovery before you choose Retry.
+SideTray keeps a small local diagnostic history in `~/Library/Application Support/SideTray/Diagnostics/`: `recovery.jsonl` and `recovery.previous.jsonl`. Each file is capped at 256 KiB. Routine successful visibility checks are omitted so they don’t crowd out failures. The records contain timestamps, recovery-cycle/attempt numbers, fixed reasons (such as an open popup or a missing menu-bar button), readiness flags and icon counts. They exclude app names, bundle identifiers, menu contents and raw error messages. Nothing is uploaded automatically. If a wake issue recurs, these files can help identify which check blocked recovery before you choose Retry.

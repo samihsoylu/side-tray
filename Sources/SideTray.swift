@@ -17,7 +17,17 @@ final class Controller: NSObject, NSApplicationDelegate {
  var localMonitor: Any?
  var settings: NSWindow?
  let updates=Updates()
+ #if SIDETRAY_UX_FIXTURE && !SIDETRAY_PERMISSION_JOURNEY
+ let placement:PlacementStore = {
+  let domain="io.sidetray.test.layout"
+  let defaults=UserDefaults(suiteName:domain)!
+  defaults.removePersistentDomain(forName:domain)
+  return PlacementStore(defaults:defaults)
+ }()
+ var fixtureAppIcons=[String:String]()
+ #else
  let placement=PlacementStore()
+ #endif
  let discovery=DiscoveryPolicy()
  var workspaceRefresh:DispatchWorkItem?
  var workspaceLayoutPending=false
