@@ -156,7 +156,7 @@ extension Controller {
         !setupPending, !wakeRecovery.isActive, !permissionCheckRequested,
         !permissionRecovery.isActive else { return }
   permissionRecovery.requireLayoutRetry()
-  visibilityMessage="Menu bar recovery was interrupted. Choose Retry to restore your saved layout."
+  visibilityMessage=""
  }
  @objc func recheckPermissions() {
   awaitingMenuReturn=false
@@ -187,8 +187,7 @@ extension Controller {
     #endif
    } else {
     self.visibilityPaused=true
-    if self.visibilityMessage.isEmpty { self.visibilityMessage="Setup is complete, but the menu bar could not be updated. Your choices are saved. Choose Retry in Permissions." }
-    self.showSettings(destination:"permissions")
+    self.showSettings(destination:self.layoutNeedsAttention ? "apps" : "permissions")
    }
    self.refreshSettingsUI()
   }

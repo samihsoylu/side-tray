@@ -112,7 +112,7 @@ extension Controller {
   guard !suspended,!terminating else { return }
   if panel.isVisible || pendingTrayOpen { dismissTray(); return }
   if shouldDeferTrayOpen { pendingTrayOpen=true; return }
-  guard canManageVisibility else { showSettings(destination:setupPending && accessReady ? "apps" : "permissions"); return }
+  guard canManageVisibility else { showSettings(destination:(setupPending && accessReady) || layoutNeedsAttention ? "apps" : "permissions"); return }
   if activeMenuBundle != nil { closeActiveMenu() }
   #if SIDETRAY_UX_FIXTURE
   if let show=fixtureShowTray { show(); return }

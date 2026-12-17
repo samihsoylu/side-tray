@@ -140,7 +140,7 @@ extension Controller {
   visibilityPaused=true // Set before restoration or queued transactions can run.
   restoreVisibility()
   if missingButton { waitForMenuReturn() }
-  visibilityMessage="SideTray paused after the menu bar did not update. Original icon settings are being restored. Choose Retry to try again."
+  visibilityMessage=""
   refreshSettingsUI()
  }
  func restoreVisibility() {
