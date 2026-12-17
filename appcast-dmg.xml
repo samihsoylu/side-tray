@@ -5,6 +5,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>SideTray</title>
         <description>SideTray beta updates for macOS.</description>
         <item>
+            <title>0.2.20</title>
+            <pubDate>Thu, 17 Dec 2026 18:52:13 +0100</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>25</sparkle:version>
+            <sparkle:shortVersionString>0.2.20</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/samihsoylu/side-tray/releases/download/v0.2.20/SideTray-0.2.20.dmg" length="3180951" type="application/octet-stream" sparkle:edSignature="sxrgpmyfk1o2nZAgYcByqVAokXMwp1UfBEAHLaIIi6/91par6U1S/A4s6rURFA0fLHEpN9QyW0v5lJkfOgm+Dg=="></enclosure>
+        <description sparkle:format="plain-text">• See a native dialog with release notes when a future update is ready.
+• Choose Install and Relaunch or Remind Me Later to postpone the prompt for 24 hours.
+• SideTray waits during full-screen use and when it detects screen sharing.</description><sparkle:maximumSystemVersion>27.999</sparkle:maximumSystemVersion></item>
+        <item>
             <title>0.2.19</title>
             <pubDate>Thu, 17 Dec 2026 14:12:38 +0100</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -103,6 +114,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         </item>
         </channel>
 </rss><!-- sparkle-signatures:
-edSignature: hK6WwQx1Lqe8RtrxSZn84vdcOGY1xm3FZIbPWSYkfrPstzW1ouswBdOmcWMKpJw6lmwiTjm1Jkc4IWKH3ssdCw==
-length: 8578
+edSignature: BazJWiiSFz9dytJyxeYi9lOLK/EvrPOha+5lVCoSfDsT88sW4N2WjMxDGvcHZPfaKIWHf8yf5pqVyHpjiW9MAw==
+length: 9611
 -->
