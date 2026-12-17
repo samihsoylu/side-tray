@@ -1,0 +1,4 @@
+- See a native dialog with release notes when a future update is ready.
+- Choose Install and Relaunch or Remind Me Later to postpone the prompt for 24 hours.
+- SideTray waits during full-screen use and when it detects screen sharing.
+- Turn off automatic downloads in Settings → General to silence reminders and check manually.
