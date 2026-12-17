@@ -243,7 +243,7 @@ final class SettingsUI:NSObject {
  func updateUpdates() {
   let updater=owner.updates
   updateStatus.stringValue=updater.message == Updates.idleMessage
-   ? (updater.automatic ? "SideTray checks daily. Choose Install and Relaunch when you’re ready." : "Check for updates manually whenever you like.")
+   ? (updater.automatic ? "SideTray checks daily and asks before installing." : "Check for updates manually whenever you like.")
    : updater.message
   updateSummary.stringValue=updater.candidate?.summary ?? ""
   updateSummary.isHidden=updateSummary.stringValue.isEmpty

@@ -17,6 +17,16 @@ final class Controller: NSObject, NSApplicationDelegate {
  var localMonitor: Any?
  var settings: NSWindow?
  let updates=Updates()
+ lazy var updateReminder=UpdateReminder(
+  candidate:{ [weak self] in
+   guard let self,!self.terminating,self.updates.supportedInstallation,self.updates.automatic,
+         !self.updates.busy,!self.updates.installing else { return nil }
+   return self.updates.candidate
+  },
+  canInterrupt:{ [weak self] in self?.canPresentUpdate == true },
+  present:{ UpdatePrompt($0).run() },
+  install:{ [weak self] in self?.installApprovedUpdate($0) }
+ )
  #if SIDETRAY_UX_FIXTURE && !SIDETRAY_PERMISSION_JOURNEY
  let placement:PlacementStore = {
   let domain="io.sidetray.test.layout"
@@ -148,15 +158,19 @@ final class Controller: NSObject, NSApplicationDelegate {
  }
  var accessReady:Bool { menuManagementSupported && controlAccessGranted && isInstalled && menuDataReadable && startupRecoveryComplete && !recoveryBlocked && recoveryHelperRunning }
  var canManageVisibility:Bool { accessReady && !visibilityPaused && !wakeRecovery.isActive && !setupPending && !permissionRecovery.isActive }
- func applicationDidFinishLaunching(_ notification: Notification) {
-  if let icon=Self.bundledIcon {
-   NSApp.applicationIconImage=icon
-  }
+ func observeUpdates() {
   updates.changed={ [weak self] in
    guard let self else { return }
    self.settingsUI?.updateUpdates()
    self.status?.button?.toolTip=self.updateToolTip
+   self.updateReminder.refresh()
   }
+ }
+ func applicationDidFinishLaunching(_ notification: Notification) {
+  if let icon=Self.bundledIcon {
+   NSApp.applicationIconImage=icon
+  }
+  observeUpdates()
   #if !SIDETRAY_FIRST_RUN_TEST
   updates.start()
   #endif
@@ -250,8 +264,11 @@ final class Controller: NSObject, NSApplicationDelegate {
   return updates.candidate == nil ? "SideTray — click to open, right-click for options" : "SideTray — update ready, right-click to install"
  }
  @objc func installFromMenu(_ sender:NSMenuItem) {
-  guard let approved=sender.representedObject as? UpdateCandidate,
-        updates.candidate == approved,!updates.busy,!updates.installing else { return }
+  guard let approved=sender.representedObject as? UpdateCandidate else { return }
+  installApprovedUpdate(approved)
+ }
+ func installApprovedUpdate(_ approved:UpdateCandidate) {
+  guard updates.candidate == approved,!updates.busy,!updates.installing else { return }
   #if SIDETRAY_UX_FIXTURE
   fixtureInstall?(approved)
   #else

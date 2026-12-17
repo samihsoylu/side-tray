@@ -104,6 +104,96 @@ final class UXFixture:NSObject {
  @objc func recordSelection(_ button:NSButton) { selectedTag=button.tag }
  @objc func recordClick() { clicks += 1 }
  @objc func quit() { NSApp.terminate(nil) }
+ func testUpdateReminder(_ candidate:UpdateCandidate) throws {
+  let domain="io.sidetray.test.reminder.\(UUID().uuidString)"
+  let defaults=UserDefaults(suiteName:domain)!
+  defer { defaults.removePersistentDomain(forName:domain) }
+  var clock=Date()
+  var waiting:UpdateCandidate?
+  var safe=false, enabled=true, approves=false
+  var presented=0,installed=0
+  var onShow:(()->Void)?
+  func makeReminder()->UpdateReminder {
+   UpdateReminder(defaults:defaults,now:{ clock },candidate:{ enabled ? waiting : nil },
+    canInterrupt:{ safe },present:{ _ in
+     presented += 1
+     onShow?()
+     clock.addTimeInterval(60)
+     return approves
+    },install:{ _ in installed += 1 })
+  }
+  var reminder=makeReminder()
+  reminder.check()
+  waiting=candidate
+  reminder.check()
+  enabled=false; safe=true
+  reminder.check()
+  try check(presented == 0,"No candidate, busy presentation or opt-out cannot prompt")
+  enabled=true
+  onShow={ reminder.check() }
+  reminder.refresh(minimumDelay:0.01)
+  let deadline=Date().addingTimeInterval(2)
+  while presented == 0 && Date()<deadline { RunLoop.main.run(until:Date().addingTimeInterval(0.02)) }
+  onShow=nil
+  try check(presented == 1 && installed == 0,"A nested callback cannot present twice")
+  let newer=try UpdateCandidate(build:"25",version:"0.2.20",url:candidate.url,length:20,
+    signature:candidate.signature.base64EncodedString(),repository:Updates.repository)
+  waiting=newer
+  reminder=makeReminder()
+  clock.addTimeInterval(86399)
+  reminder.check()
+  try check(presented == 1,"Global deadline must survive relaunch and new downloads")
+  clock.addTimeInterval(1)
+  approves=true
+  onShow={ waiting=candidate }
+  reminder.check()
+  try check(presented == 2 && installed == 0,"Never install a different build after a modal")
+  onShow=nil; clock.addTimeInterval(86400)
+  reminder.check(); reminder.check()
+  try check(presented == 3 && installed == 1,"Only explicit consent installs once")
+  try check(UpdatePresentationContext.isPresentation([.fullScreen]))
+  try check(!UpdatePresentationContext.isPresentation([.autoHideMenuBar]))
+  try check(UpdatePresentationContext.sharingIndicator("com.apple.menuextra.VideoConference"))
+  try check(UpdatePresentationContext.sharingIndicator("Screen Sharing"))
+  try check(!UpdatePresentationContext.sharingIndicator("Control Center"))
+  try check(UpdatePrompt(newer).notes.contains("reopen"))
+  print("PASS: verified-candidate gate, presentation deferral, opt-out, nested callbacks, persistent 24-hour limit and stale approval")
+  guard ProcessInfo.processInfo.environment["SIDETRAY_HOSTED_RUNNER"] != "macos-26-intel" else {
+   print("SKIP: native NSAlert loading on hosted Intel")
+   return
+  }
+  let prompt=UpdatePrompt(candidate)
+  let alert=prompt.makeAlert()
+  try check(alert.buttons.map(\.title) == ["Remind Me Later","Install and Relaunch"])
+  try check(alert.messageText.contains(candidate.version) && alert.informativeText == candidate.summary)
+  try check(alert.buttons[0].keyEquivalent == "\r" && alert.buttons[1].keyEquivalent.isEmpty)
+  alert.layout()
+  try renderPreview(alert.window.contentView!,name:"update-ready")
+  // The actual modal loop and input tests run locally in the isolated app.
+  guard ProcessInfo.processInfo.environment["SIDETRAY_HOSTED_RUNNER"] == nil else { return }
+  for action in ["Remind Me Later","Install and Relaunch","escape","return"] {
+   var delivered=false
+   let input=Timer(timeInterval:0.15,repeats:false) { _ in
+    guard let window=NSApp.modalWindow,let content=window.contentView else { return }
+    func controls(_ root:NSView) -> [NSView] { [root]+root.subviews.flatMap { controls($0) } }
+    if let button=controls(content).compactMap({$0 as? NSButton}).first(where:{$0.title==action}) {
+     delivered=button.visibleRect.height>0 && button.isEnabled
+     button.performClick(nil)
+    } else if action=="escape" || action=="return" {
+     let key=action=="escape" ? "\u{1b}" : "\r"
+     let event=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:window.windowNumber,context:nil,characters:key,charactersIgnoringModifiers:key,isARepeat:false,keyCode:action=="escape" ? 53:36)!
+     delivered=true
+     NSApp.postEvent(event,atStart:true)
+    }
+   }
+   let timeout=Timer(timeInterval:3,repeats:false) { _ in delivered=false; NSApp.abortModal() }
+   RunLoop.main.add(input,forMode:.modalPanel); RunLoop.main.add(timeout,forMode:.modalPanel)
+   let result=prompt.run()
+   input.invalidate(); timeout.invalidate()
+   try check(delivered && result == (action == "Install and Relaunch"),"Modal input failed: "+action)
+  }
+  print("PASS: native modal clicks, Return and Escape defer, only Install and Relaunch approves")
+ }
  func selfTest() throws {
   // Check real ordering logic against fake AX frames without posting input.
   func slot(_ id:String,_ pid:pid_t,_ x:CGFloat) -> BarSlot {
@@ -165,20 +255,32 @@ final class UXFixture:NSObject {
   owner.showSettings(destination:"general")
   try renderPreview(owner.settings!.contentView!,name:"general")
   try check(visibleButtons().contains("Check for Updates…"))
+  owner.observeUpdates()
   let originalAuto=UserDefaults.standard.object(forKey:"SideTrayAutomaticUpdateChecks")
   owner.updates.automatic=true; owner.refreshSettingsUI()
   try clickButton("Download updates automatically")
   try check(!owner.updates.automatic && visibleText().contains("manually"))
   try clickButton("Download updates automatically")
   try check(owner.updates.automatic)
-  if let originalAuto { UserDefaults.standard.set(originalAuto,forKey:"SideTrayAutomaticUpdateChecks") }
-  else { UserDefaults.standard.removeObject(forKey:"SideTrayAutomaticUpdateChecks") }
   let menu=owner.commandMenu()
   try check(menu.item(withTitle:"Install and Relaunch") == nil)
   var installs=[UpdateCandidate]()
   owner.fixtureInstall={ installs.append($0) }
   let candidate=try UpdateCandidate(build:"24",version:"0.2.19",url:URL(string:"https://github.com/samihsoylu/side-tray/releases/download/test/sample.dmg")!,length:20,signature:Data(repeating:1,count:64).base64EncodedString(),repository:Updates.repository,summary:"• Restore the layout after login.\n• Keep menu bar settings together.")
-  owner.updates.fixtureUpdate(candidate); owner.menuNeedsUpdate(menu)
+  try testUpdateReminder(candidate)
+  owner.updates.automatic=false
+  owner.updates.fixtureUpdate(candidate)
+  try check(!owner.updateReminder.scheduled)
+  owner.updates.automatic=true
+  try check(owner.updateReminder.scheduled)
+  owner.fixtureExternalMenuOpen=true; owner.updateReminder.check()
+  try check(owner.updateReminder.scheduled && installs.isEmpty)
+  owner.fixtureExternalMenuOpen=nil
+  owner.updates.automatic=false
+  try check(!owner.updateReminder.scheduled)
+  if let originalAuto { UserDefaults.standard.set(originalAuto,forKey:"SideTrayAutomaticUpdateChecks") }
+  else { UserDefaults.standard.removeObject(forKey:"SideTrayAutomaticUpdateChecks") }
+  owner.menuNeedsUpdate(menu)
   try check(installs.isEmpty && menu.item(withTitle:"Update Details…") != nil)
   guard let install=menu.item(withTitle:"Install and Relaunch") else { throw FixtureFailure(message:"Missing quick update") }
   try check(install.keyEquivalent.isEmpty && owner.updateToolTip.contains("right-click"))
@@ -187,6 +289,7 @@ final class UXFixture:NSObject {
   menu.performActionForItem(at:menu.index(of:install))
   try check(installs == [candidate])
   owner.updates.fixtureUpdate(nil)
+  try check(!owner.updateReminder.scheduled)
   owner.installFromMenu(install)
   owner.menuNeedsUpdate(menu); owner.refreshSettingsUI()
   try check(installs.count == 1 && menu.item(withTitle:"Install and Relaunch") == nil)

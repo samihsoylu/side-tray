@@ -85,8 +85,8 @@ final class Updates:NSObject,SPUUpdaterDelegate,URLSessionDownloadDelegate {
   feedRequestToken=UUID().uuidString
   updater.checkForUpdateInformation()
  }
- private var supportedInstallation:Bool {
-  #if SIDETRAY_UPDATE_FIXTURE
+ var supportedInstallation:Bool {
+  #if SIDETRAY_UPDATE_FIXTURE || SIDETRAY_UX_FIXTURE
   return true
   #else
   return PlatformCompatibility.canUpdate(bundleURL:Bundle.main.bundleURL)

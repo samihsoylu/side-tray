@@ -109,7 +109,7 @@ extension Controller {
   pendingTrayOpen=false; toggle()
  }
  @objc func toggle() {
-  guard !suspended,!terminating else { return }
+  guard !suspended,!terminating,!updateReminder.presenting else { return }
   if panel.isVisible || pendingTrayOpen { dismissTray(); return }
   if shouldDeferTrayOpen { pendingTrayOpen=true; return }
   guard canManageVisibility else { showSettings(destination:(setupPending && accessReady) || layoutNeedsAttention ? "apps" : "permissions"); return }
