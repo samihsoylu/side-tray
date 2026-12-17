@@ -14,7 +14,7 @@ extension Controller {
    DispatchQueue.main.async {
     self.checkingPermissions=false
     guard self.setupPending,!self.suspended,!self.terminating else { return }
-    self.menuDataAccess=access; self.menuDataReadable=access == .available
+    self.recordAccess(access)
     self.advancePermissionSetup()
    }
   }
@@ -82,6 +82,14 @@ extension Controller {
   #endif
   applyVisibility(completion:completion)
  }
+ // Settings derives access guidance from this state. Keeping it out of
+ // visibilityMessage prevents stale advice and preserves unrelated errors.
+ @discardableResult func recordAccess(_ access:MenuDataAccess) -> Bool {
+  let wasReadable=menuDataReadable
+  menuDataAccess=access
+  menuDataReadable=access == .available
+  return wasReadable != menuDataReadable
+ }
  @objc func checkMenuDataAccess() { checkMenuDataAccess(completion:nil) }
  func checkMenuDataAccess(completion:(()->Void)?) {
   guard menuManagementSupported else {
@@ -102,16 +110,8 @@ extension Controller {
     self.checkingPermissions=false
     defer { completion?() }
     guard !self.terminating,!self.suspended else { return }
-    self.menuDataAccess=access
-    let changed=self.menuDataReadable != available
-    self.menuDataReadable=available
+    let changed=self.recordAccess(access)
     guard available else {
-     if changed || self.permissionCheckRequested {
-      self.visibilityMessage=access == .unsupported ? "This macOS version is not supported. SideTray will not change menu bar settings."
-       : access == .permissionRequired
-       ? (self.menuSwitches.hasRecoveryRecord ? "Restore Full Disk Access to recover your hidden icons." : "Full Disk Access is needed. Open Permissions to continue.")
-       : "Menu bar settings could not be read. Choose Retry; changing permissions may not be necessary."
-     }
      self.permissionCheckRequested=false
      self.updatePermissionRecovery()
      self.refreshSettingsUI()
@@ -140,7 +140,7 @@ extension Controller {
     if self.wakeRecovery.isActive { self.refreshSettingsUI(); return }
     if self.setupPending { self.visibilityMessage=""; self.refreshSettingsUI(); return }
     if self.updatePermissionRecovery() { self.refreshSettingsUI(); return }
-    if changed || requested {
+    if !self.visibilityPaused && (changed || requested) {
      self.applyVisibility { ok in
       if ok { self.visibilityMessage=""; self.arrangeControl() }
       self.refreshSettingsUI()

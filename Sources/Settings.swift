@@ -315,6 +315,9 @@ final class SettingsUI:NSObject {
   dataOpen.isHidden = owner.menuDataAccess != .permissionRequired && (!dataReady || recovering || !expanded)
   dataHelp.stringValue=dataReady ? "Lets SideTray hide and restore menu bar icons." :
    "macOS grants broad file access. SideTray uses it to save and restore menu bar settings."
+  if !owner.setupPending && owner.menuDataAccess == .permissionRequired && owner.menuSwitches.hasRecoveryRecord {
+   dataHelp.stringValue="SideTray needs Full Disk Access to restore your hidden icons. Choose Quit & Reopen if asked."
+  }
   if owner.menuDataAccess == .unavailable {
    dataHelp.stringValue="SideTray couldn’t read the menu bar settings. Try again before changing permissions."
   } else if owner.menuDataAccess == .checking { dataHelp.stringValue="Checking access to macOS menu bar settings." }
@@ -373,7 +376,9 @@ final class SettingsUI:NSObject {
   }
   next.isHidden = !owner.setupPending; next.isEnabled=owner.accessReady && !owner.visibilityPaused && !owner.wakeRecovery.isActive && !owner.setupReadiness.isActive
   setupHelp.isHidden = !owner.setupPending
-  appHelp.stringValue=owner.accessReady ? "Checked apps stay visible. The rest appear in SideTray." : "Finish setup in Permissions to choose your apps."
+  if owner.accessReady { appHelp.stringValue="Checked apps stay visible. The rest appear in SideTray." }
+  else if needsPermission { appHelp.stringValue="Allow access in Permissions to choose your apps." }
+  else { appHelp.stringValue="Check the menu bar connection in Permissions." }
   appHelp.isHidden=owner.setupPending || !layoutRow.isHidden
   start.isHidden = !owner.setupPending; start.isEnabled=owner.accessReady && !owner.visibilityPaused && !owner.wakeRecovery.isActive && !owner.setupReadiness.isActive && !owner.placementBusy
   refresh.isHidden=owner.setupPending; refresh.isEnabled = !owner.placementBusy

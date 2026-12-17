@@ -289,6 +289,28 @@ final class UXFixture:NSObject {
   try renderPreview(owner.settings!.contentView!,name:"waiting")
   try check(visibleText().contains("Waiting for the menu bar") && visibleButtons().contains("Restore Layout"))
   try check(owner.awaitingMenuReturn && owner.wakeRecovery.attempts == 0 && wakeTasks.isEmpty,"No layout was attempted while the status item was missing")
+  // One good sample must not use up the return attempt if the button
+  // disappears again before the scheduled confirmation.
+  owner.fixtureMenuPresent=true; owner.checkMenuReturn(force:true)
+  owner.fixtureMenuPresent=false
+  for _ in 0..<30 {
+   try check(wakeTasks.count == 1)
+   wakeTasks.removeFirst()()
+  }
+  try check(owner.awaitingMenuReturn && owner.wakeRecovery.attempts == 0 && wakeTasks.isEmpty)
+  for error in [MenuDataAccess.unavailable,.permissionRequired] {
+   owner.recordAccess(error); owner.visibilityMessage="Separate recovery warning"
+   owner.showSettings(destination:"permissions")
+   try check(visibleButtons().contains(error == .unavailable ? "Retry" : "Request Access…"))
+   try check(owner.recordAccess(.available))
+   owner.refreshSettingsUI()
+   try check(visibleText().contains("Permissions granted") && !visibleButtons().contains("Retry") && !visibleButtons().contains("Request Access…"))
+   try check(!visibleText().contains("Choose Retry") && !visibleText().contains("needs Full Disk Access"))
+   owner.showSettings(destination:"apps")
+   try check(visibleText().contains("Separate recovery warning") && owner.visibilityPaused)
+   try check(!visibleText().contains("Choose Retry") && !visibleText().contains("needs Full Disk Access"))
+   owner.visibilityMessage=""
+  }
   var returns=0
   owner.fixtureWakeAttempt={ _,done in returns += 1; done(true) }
   for n in 0..<15 { owner.checkMenuReturn(now:Double(n)) }
