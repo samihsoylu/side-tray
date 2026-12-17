@@ -5,6 +5,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>SideTray</title>
         <description>SideTray beta updates for macOS.</description>
         <item>
+            <title>0.2.19</title>
+            <pubDate>Thu, 17 Dec 2026 14:12:38 +0100</pubDate>
+            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:version>24</sparkle:version>
+            <sparkle:shortVersionString>0.2.19</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/samihsoylu/side-tray/releases/download/v0.2.19/SideTray-0.2.19.dmg" length="3136792" type="application/octet-stream" sparkle:edSignature="JRwgKBqEuHfuxmVAQAFany9B4yF/VhMCea5Ms/4mYy9YrvBwWdf2cOnTw5LOS78gf9Srmo2yyJFpo67cxcpFCg=="></enclosure>
+        <description sparkle:format="plain-text">• Restore your saved layout automatically when the menu bar returns after login or wake.
+• Find Restore Layout in Apps and see permission status in a more compact Settings window.
+• Right-click the three dots and choose Install and Relaunch when an update is ready.</description><sparkle:maximumSystemVersion>27.999</sparkle:maximumSystemVersion></item>
+        <item>
             <title>0.2.18</title>
             <pubDate>Sat, 12 Dec 2026 15:34:20 +0100</pubDate>
             <sparkle:channel>beta</sparkle:channel>
@@ -92,6 +103,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         </item>
         </channel>
 </rss><!-- sparkle-signatures:
-edSignature: Pm18bEsnOfpNhmpX5Y5h+zWwnaABjInd1Xtlqf/8ZIU0SE6luZo6s/1O/UA3t9STA2somTnqmp0nQ9QwQfVeCw==
-length: 7513
+edSignature: hK6WwQx1Lqe8RtrxSZn84vdcOGY1xm3FZIbPWSYkfrPstzW1ouswBdOmcWMKpJw6lmwiTjm1Jkc4IWKH3ssdCw==
+length: 8578
 -->
