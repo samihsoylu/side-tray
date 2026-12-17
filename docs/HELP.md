@@ -49,9 +49,13 @@ During an update, a failed restoration cancels quitting; the updater must wait u
 
 ## Installing updates
 
-By default SideTray checks daily, including after wake if a check is overdue. It downloads and verifies the update in the background. Right-click **•••** and choose **Install and Relaunch** or open **Update Details…** to read the changes first. You can also install from **Settings → General**.
+By default SideTray checks daily, including after wake if a check is overdue. After a verified download, a dialog shows the version and available release notes. Choose **Install and Relaunch** to update now, or **Remind Me Later** to wait 24 hours. Return and Escape also postpone the reminder. SideTray shows at most one reminder in 24 hours, even after you reopen the app.
 
-SideTray waits for your click. Quitting normally leaves the update ready for later. Turn off **Download updates automatically** in General for manual checks.
+SideTray waits during full-screen use and when it detects screen sharing. Some sharing tools may go undetected. To silence reminders and use manual checks, turn off **Download updates automatically** in **Settings → General**.
+
+To install before the reminder returns, right-click **•••** and choose **Install and Relaunch** or open **Update Details…** to read the changes first. You can also install from **Settings → General**.
+
+SideTray waits for your click. Quitting normally leaves the update ready for later.
 
 ## Update Ready opens Permissions instead
 
