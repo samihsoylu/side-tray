@@ -4,7 +4,7 @@ import Foundation
 /// integer values are accepted: never icon titles, bundle IDs, paths or errors.
 final class RecoveryDiagnostics {
  enum Event:String {
-  case sleep, wakeStarted, wakeIgnored, attemptStarted, cancelled
+  case waitingForMenu, menuReturned, sleep, wakeStarted, wakeIgnored, attemptStarted, cancelled
   case menuOpening, placementBusy, orderingBusy, activeMenu, mouseDown
   case checkingAccess, externalPopup, ownButtonMissing, accessNotReady
   case applyingLayout, layoutSucceeded, layoutFailed, wakeSucceeded, wakeExhausted
@@ -16,6 +16,9 @@ final class RecoveryDiagnostics {
  private let queue=DispatchQueue(label:"io.sidetray.recovery-diagnostics")
  init(directory:URL,limit:Int=256*1024) { self.directory=directory; self.limit=limit }
  func record(_ event:Event,attempt:Int=0,token:Int=0,metrics:[Metric:Int]=[:]) {
+  // Routine successes should never evict a failure or its recovery.
+  // Wake and return attempts have their own explicit outcome records.
+  guard event != .visibilityVerified else { return }
   let timestamp=Date()
   queue.async {
    var row:[String:Any] = ["time":ISO8601DateFormatter().string(from:timestamp),"event":event.rawValue,"attempt":attempt,"cycle":token,"pid":ProcessInfo.processInfo.processIdentifier]

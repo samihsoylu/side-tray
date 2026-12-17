@@ -22,6 +22,7 @@ extension Controller {
   else if !canManageVisibility || settings?.isVisible == true { checkMenuDataAccess() }
  }
  func handleSleep() {
+  awaitingMenuReturn=false
   logRecovery(.sleep)
   setupReadiness.cancel()
   workspaceRefresh?.cancel(); lateDiscovery?.cancel(); discovery.invalidate()
@@ -33,9 +34,42 @@ extension Controller {
   guard suspended else { logRecovery(.wakeIgnored); return } // Duplicate wake notifications do not reset the budget.
   suspended=false
   guard menuManagementSupported,!terminating,!setupPending,isInstalled else { return }
-  logRecovery(.wakeStarted)
+  beginLayoutRecovery(afterReturn:false)
+ }
+
+ // A missing AX status item can outlast the wake budget, or happen while
+ // the screen is locked without a machine sleep. Wait read-only until it
+ // reappears. Never arm this from an unsuccessful return attempt.
+ func waitForMenuReturn() {
+  awaitingMenuReturn=true
+  nextReturnProbe=0; returnMisses=0
+  logRecovery(.waitingForMenu)
+ }
+ var ownMenuPresent:Bool {
+  #if SIDETRAY_UX_FIXTURE
+  if let present=fixtureMenuPresent { return present }
+  #endif
+  return barSlots().contains { $0.bundle == Bundle.main.bundleIdentifier }
+ }
+ func checkMenuReturn(force:Bool=false,now:TimeInterval=ProcessInfo.processInfo.systemUptime) {
+  guard awaitingMenuReturn,visibilityPaused,!wakeRecovery.isActive,
+        !suspended,!terminating,!setupPending,!checkingPermissions,!recoveryBlocked,
+        !visibilityPipeline.isBusy,!openingMenu,!placementBusy,!ordering.isMoving,
+        activeMenuBundle == nil,!statusMenuOpen,!wakeMouseDown,
+        force || now >= nextReturnProbe,accessReady,!externalMenuOpen else { return }
+  guard ownMenuPresent else {
+   returnMisses += 1
+   nextReturnProbe=now + (returnMisses < 4 ? 3 : 30)
+   return
+  }
+  awaitingMenuReturn=false
+  wakeRecovery.cancel()
+  beginLayoutRecovery(afterReturn:true)
+ }
+ private func beginLayoutRecovery(afterReturn:Bool) {
+  logRecovery(afterReturn ? .menuReturned : .wakeStarted)
   visibilityMessage="Waiting for the menu bar after wake…"
-  wakeRecovery.startEvaluating(attempt:{ [weak self] token,done in
+  wakeRecovery.startEvaluating(singleAttempt:afterReturn,attempt:{ [weak self] token,done in
    self?.attemptWakeRecovery(token:token,completion:done)
   },finished:{ [weak self] ok in
    guard let self else { return }
@@ -51,6 +85,9 @@ extension Controller {
     self.visibilityPaused=false; self.updatePermissionRecovery()
    } else {
     self.visibilityPaused=true
+    if !afterReturn && self.wakeRecovery.readinessExpired && self.wakeRecovery.attempts == 0 && self.accessReady {
+     self.waitForMenuReturn()
+    }
     self.visibilityMessage=self.wakeRecovery.readinessExpired
      ? "The menu bar did not become ready after waking. SideTray has paused. Use Retry to try again."
      : "SideTray could not restore the layout after waking and has stopped retrying. Use Retry to try again."
@@ -88,12 +125,10 @@ extension Controller {
   #if SIDETRAY_UX_FIXTURE
   if let attempt=fixtureWakeAttempt { attempt(token) { completion($0 ? .succeeded : .failed) }; return }
   #endif
+  guard !statusMenuOpen else { blocked(.activeMenu); return }
   guard !checkingPermissions else { blocked(.checkingAccess); return }
   guard !externalMenuOpen else { blocked(.externalPopup); return }
-  let slots=barSlots()
-  guard slots.contains(where:{ $0.bundle == Bundle.main.bundleIdentifier }) else {
-   logRecovery(.ownButtonMissing,token:token,metrics:[.slots:slots.count]); completion(.deferred); return
-  }
+  guard ownMenuPresent else { blocked(.ownButtonMissing); return }
   // Readiness skips consume the finite settling budget, not a layout attempt.
   checkMenuDataAccess(completion:{ [weak self] in
    guard let self else { completion(.deferred); return }
@@ -107,6 +142,8 @@ extension Controller {
    guard self.activeMenuBundle == nil else { blocked(.activeMenu); return }
    guard !wakeMouseDown else { blocked(.mouseDown); return }
    guard !self.externalMenuOpen else { blocked(.externalPopup); return }
+   guard !self.statusMenuOpen else { blocked(.activeMenu); return }
+   guard self.ownMenuPresent else { blocked(.ownButtonMissing); return }
    self.visibilityPaused=false; self.permissionRecovery.retry()
    self.logRecovery(.applyingLayout,token:token)
    self.applyVisibility(wakeToken:token) { ok in
@@ -152,6 +189,9 @@ extension Controller {
    }
    observers.append((workspace,token))
   }
+  for name in [NSWorkspace.sessionDidBecomeActiveNotification,NSWorkspace.screensDidWakeNotification] {
+   observe(workspace,name) { [weak self] in self?.checkMenuReturn(force:true) }
+  }
   observe(workspace,NSWorkspace.didWakeNotification) { [weak self] in self?.handleWake() }
   observe(workspace,NSWorkspace.willSleepNotification) { [weak self] in self?.handleSleep() }
   observe(workspace,NSWorkspace.activeSpaceDidChangeNotification) { [weak self] in self?.dismissTray() }
@@ -189,6 +229,7 @@ extension Controller {
    }
    self.updatePermissionRecovery()
    self.advancePermissionSetup()
+   self.checkMenuReturn()
    self.discoverLateApps()
   }
   permissionTimer?.tolerance=0.4

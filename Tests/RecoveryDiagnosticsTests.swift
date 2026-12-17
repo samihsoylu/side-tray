@@ -19,6 +19,11 @@ import Foundation
     precondition(row["event"] as? String == "ownButtonMissing" && row["cycle"] as? Int == 2)
    }
   }
+  log.record(.paused)
+  for _ in 0..<3000 { log.record(.visibilityVerified) }
+  log.flush()
+  let retained=try String(contentsOf:root.appendingPathComponent("recovery.jsonl"),encoding:.utf8)
+  precondition(retained.contains("paused") && !retained.contains("visibilityVerified"))
   // A filesystem problem must not escape into app recovery.
   let blocked=root.appendingPathComponent("blocked"); try Data().write(to:blocked)
   let broken=RecoveryDiagnostics(directory:blocked); broken.record(.sleep); broken.flush()

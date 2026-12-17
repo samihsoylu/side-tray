@@ -28,7 +28,7 @@ final class WakeRecovery {
  func start(attempt:@escaping(Int,@escaping(Bool)->Void)->Void,finished:@escaping(Bool)->Void) {
   startEvaluating(attempt:{ token,done in attempt(token) { done($0 ? .succeeded : .failed) } },finished:finished)
  }
- func startEvaluating(attempt:@escaping(Int,@escaping(Result)->Void)->Void,finished:@escaping(Bool)->Void) {
+ func startEvaluating(singleAttempt:Bool=false,attempt:@escaping(Int,@escaping(Result)->Void)->Void,finished:@escaping(Bool)->Void) {
   guard state == .idle else { return }
   generation += 1; let token=generation
   var check=0
@@ -44,7 +44,7 @@ final class WakeRecovery {
      case .succeeded: self.attempts += 1; self.state = .succeeded; finished(true)
      case .failed:
       self.attempts += 1
-      if self.attempts == self.delays.count { self.state = .exhausted; finished(false) }
+      if singleAttempt || self.attempts == self.delays.count { self.state = .exhausted; finished(false) }
       else { self.state = .waiting; enqueue(self.delays[self.attempts]) }
      case .deferred:
       self.deferrals += 1
