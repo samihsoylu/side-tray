@@ -1,0 +1,5 @@
+- Restore your saved layout automatically when the menu bar returns after login or wake.
+- Find Restore Layout in Apps and see permission status in a more compact Settings window.
+- Right-click the three dots and choose Install and Relaunch when an update is ready.
+- Check for overdue updates after wake and keep background downloads optional.
+- Clear stale permission warnings and keep recovery failures in the local log longer.
